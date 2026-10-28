@@ -21,16 +21,19 @@ lto = "thin"
 [workspace.dependencies]
 # Note: To use a local IronRDP repository as a crate (for example, ironrdp-cliprdr), define the dependency as follows:
 # ironrdp-cliprdr = { path = "/path/to/local/IronRDP/crates/ironrdp-cliprdr" }
-ironrdp-cliprdr = "0.7"
-ironrdp-connector = "0.10"
-ironrdp-core = "0.2"
-ironrdp-displaycontrol = "0.8"
-ironrdp-dvc = "0.8"
-ironrdp-graphics = "0.9"
-ironrdp-pdu = "0.9"
-ironrdp-rdpdr = "0.7"
-ironrdp-rdpsnd = "0.9"
-ironrdp-session = "0.11"
-ironrdp-svc = "0.8"
-ironrdp-tls = { version = "0.2", features = ["rustls"] }
-ironrdp-tokio = "0.10"
+ironrdp-cliprdr = "0.10"
+ironrdp-connector = "0.14"
+ironrdp-core = "0.3"
+ironrdp-displaycontrol = "0.12"
+ironrdp-dvc = "0.11"
+ironrdp-graphics = "0.12"
+ironrdp-pdu = "0.12"
+ironrdp-rdpdr = "0.10"
+ironrdp-rdpsnd = "0.12"
+ironrdp-session = "0.15"
+ironrdp-svc = "0.11"
+ironrdp-tls = { version = "0.3", features = ["rustls"] }
+ironrdp-tokio = "0.14"
+
+[patch.crates-io]
+sspi = { git = "https://github.com/Devolutions/sspi-rs", rev = "2b5018f9def47d4c79d3b87038b5c3fa6e3f8bfb" }

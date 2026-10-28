@@ -20,7 +20,8 @@ use crate::{
 };
 use ironrdp_connector::{custom_err, general_err, ConnectorError, ConnectorResult, LicenseCache};
 use ironrdp_pdu::rdp::server_license::LicenseInformation;
-use std::ffi::{CString, NulError};
+use ironrdp_pdu::rdp::server_redirection::CbU32StringNullIncluded;
+use std::ffi::CString;
 use std::{ptr, slice};
 
 #[derive(Debug)]
@@ -28,15 +29,23 @@ pub(crate) struct GoLicenseCache {
     pub(crate) cgo_handle: CgoHandle,
 }
 
-fn conversion_error(e: NulError) -> ConnectorError {
+fn conversion_error<E>(e: E) -> ConnectorError
+where
+    E: core::error::Error + Send + Sync + 'static,
+{
     custom_err!("conversion error", e)
+}
+
+fn to_cstring(s: CbU32StringNullIncluded) -> ConnectorResult<CString> {
+    let s = s.into_native().map_err(conversion_error)?;
+    CString::new(s).map_err(conversion_error)
 }
 
 impl LicenseCache for GoLicenseCache {
     fn get_license(&self, license_info: LicenseInformation) -> ConnectorResult<Option<Vec<u8>>> {
         let issuer = CString::new(license_info.scope).map_err(conversion_error)?;
-        let company = CString::new(license_info.company_name).map_err(conversion_error)?;
-        let product_id = CString::new(license_info.product_id).map_err(conversion_error)?;
+        let company = to_cstring(license_info.company_name)?;
+        let product_id = to_cstring(license_info.product_id)?;
         let mut req = CGOLicenseRequest {
             version: license_info.version,
             issuer: issuer.as_ptr(),
@@ -61,8 +70,8 @@ impl LicenseCache for GoLicenseCache {
 
     fn store_license(&self, mut license_info: LicenseInformation) -> ConnectorResult<()> {
         let issuer = CString::new(license_info.scope).map_err(conversion_error)?;
-        let company = CString::new(license_info.company_name).map_err(conversion_error)?;
-        let product_id = CString::new(license_info.product_id).map_err(conversion_error)?;
+        let company = to_cstring(license_info.company_name)?;
+        let product_id = to_cstring(license_info.product_id)?;
         let mut req = CGOLicenseRequest {
             version: license_info.version,
             issuer: issuer.as_ptr(),
