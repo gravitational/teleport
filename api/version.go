@@ -2,10 +2,10 @@
 
 package api
 
-const Version = "19.0.0-alpha.1"
+const Version = "19.0.0-alpha.2"
 
 const VersionMajor = 19
 const VersionMinor = 0
 const VersionPatch = 0
-const VersionPreRelease = "alpha.1"
+const VersionPreRelease = "alpha.2"
 const VersionMetadata = ""
