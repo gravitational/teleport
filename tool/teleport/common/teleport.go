@@ -49,6 +49,7 @@ import (
 	awsconfigurators "github.com/gravitational/teleport/lib/configurators/aws"
 	"github.com/gravitational/teleport/lib/defaults"
 	dtconfig "github.com/gravitational/teleport/lib/devicetrust/config"
+	"github.com/gravitational/teleport/lib/migrate"
 	"github.com/gravitational/teleport/lib/modules"
 	"github.com/gravitational/teleport/lib/scopes"
 	"github.com/gravitational/teleport/lib/service"
@@ -103,6 +104,7 @@ func Run(options Options) (app *kingpin.Application, executedCommand string, con
 		configureDiscoveryBootstrapFlags configureDiscoveryBootstrapFlags
 		dbConfigCreateFlags              createDatabaseConfigFlags
 		systemdInstallFlags              installSystemdFlags
+		migrateFlags                     migrateFlags
 		installAutoDiscoverNodeFlags     installAutoDiscoverNodeFlags
 		waitFlags                        waitFlags
 		rawVersion                       bool
@@ -458,6 +460,47 @@ func Run(options Options) (app *kingpin.Application, executedCommand string, con
 	dump.Flag("node-name", "Name for the Teleport node.").StringVar(&dumpFlags.NodeName)
 	dump.Flag("node-labels", "Comma-separated list of labels to add to newly created nodes, for example env=staging,cloud=aws.").StringVar(&dumpFlags.NodeLabels)
 
+	migrateCmd := app.Command("migrate", "Migrate agents from an unscoped cluster into a scoped one.").Hidden()
+	migrateCmd.Alias(`
+Examples:
+
+  Every command reads a migration configuration file:
+
+  > teleport migrate --config migrate.yaml plan
+
+  This configuration moves the source cluster's hosts labeled team=team-a
+  into the target cluster's /org/team-a scope:
+
+  source:
+    proxy_server: old.example.com:443
+    identity_file: ./source-identity
+  target:
+    proxy_server: new.example.com:443
+    identity_file: ./target-identity
+  migrations:
+    - source_labels: team=team-a         # "*" selects every host
+      target_scope: /org/team-a
+  # state_dir: the state file's directory; defaults to ~/.teleport-migrate
+`)
+	migrateCmd.Flag("config", "Migration configuration file in YAML format naming both clusters, the state directory and one or more source-labels to target-scope mappings.").Short('c').ExistingFileVar(&migrateFlags.configPath)
+
+	migratePlanCmd := migrateCmd.Command("plan", "Read both clusters and report which hosts can migrate.").Hidden()
+	migratePlanCmd.Flag("show", "List the hosts in one state, or the unmatched target agents.").EnumVar(&migrateFlags.subset, migrate.ShowValues()...)
+	migratePlanCmd.Flag("format", "Output format.").Default(teleport.Text).EnumVar(&migrateFlags.format, teleport.Text, teleport.JSON, teleport.CSV)
+	migratePlanCmd.Flag("check", "Preflight every host again, not only the hosts with no preflight yet.").BoolVar(&migrateFlags.check)
+	migratePlanCmd.Flag("resource", "Preflight only this host: node/<uuid> or node/<hostname>.").StringVar(&migrateFlags.resource)
+	migrateApplyCmd := migrateCmd.Command("apply", "Install a scoped agent beside every unstarted or failed host's source agent.").Hidden()
+	migrateApplyCmd.Flag("resource", "Migrate only this host: node/<uuid> or node/<hostname>.").StringVar(&migrateFlags.resource)
+	migrateRollbackCmd := migrateCmd.Command("rollback", "Remove the scoped agent from migrated and failed hosts and from the target, leaving the source agent untouched.").Hidden()
+	migrateRollbackCmd.Flag("resource", "Roll back only this host: node/<uuid> or node/<hostname>.").StringVar(&migrateFlags.resource)
+	migrateRetireCmd := migrateCmd.Command("retire", "Remove the source agent from migrated hosts and from the source cluster.").Hidden()
+	migrateRetireCmd.Flag("confirm", "Confirm that retire removes the source agent and cannot be undone.").BoolVar(&migrateFlags.confirm)
+	migrateRetireCmd.Flag("resource", "Retire only this host: node/<uuid> or node/<hostname>.").StringVar(&migrateFlags.resource)
+	migratePromoteCmd := migrateCmd.Command("promote", "Replace the scoped agent on retired hosts with a new agent on teleport.service, /etc/teleport.yaml and the default data directory.").Hidden()
+	migratePromoteCmd.Flag("resource", "Promote only this host: node/<uuid> or node/<hostname>.").StringVar(&migrateFlags.resource)
+	migrateHostCmd := migrateCmd.Command("host", "Run one migration step on this host, reading the request on stdin.").Hidden()
+	migrateHostCmd.Arg("step", "The step to run.").Required().StringVar(&migrateFlags.hostStep)
+
 	reconf := app.Command("reconfigure", "Generate a new agent config file from an existing one, applying changes given by flags.").Hidden()
 	reconf.Flag("input", "Path to the source config file.").Default(defaults.ConfigFilePath).StringVar(&reconfigureFlags.input)
 	reconf.Flag("output", "Path to write the new config file to. Writes to stdout when omitted.").StringVar(&reconfigureFlags.output)
@@ -476,6 +519,7 @@ func Run(options Options) (app *kingpin.Application, executedCommand string, con
 	reconf.Flag("ssh-listen-addr", "Listen address for the new agent's SSH service.").StringVar(&reconfigureFlags.sshListenAddr)
 	reconf.Flag("kube-listen-addr", "Listen address for the new agent's Kubernetes service.").StringVar(&reconfigureFlags.kubeListenAddr)
 	reconf.Flag("metrics-listen-addr", "Listen address for the new agent's metrics service.").StringVar(&reconfigureFlags.metricsListenAddr)
+	reconf.Flag("shift-ports", fmt.Sprintf("Raise by %d the port of every address the input pins and --diag-addr and the --*-listen-addr flags do not set: diag_addr and the SSH, Kubernetes and metrics listen addresses, so the new agent can run beside the original on one host.", config.ShiftedPortOffset)).BoolVar(&reconfigureFlags.shiftPorts)
 
 	ver.Flag("raw", "Print the raw teleport version string.").BoolVar(&rawVersion)
 
@@ -775,6 +819,18 @@ Examples:
 		err = onConfigDump(dumpFlags)
 	case reconf.FullCommand():
 		err = onReconfigure(reconfigureFlags)
+	case migratePlanCmd.FullCommand():
+		err = onMigratePlan(ctx, &migrateFlags)
+	case migrateApplyCmd.FullCommand():
+		err = onMigrateApply(ctx, &migrateFlags)
+	case migrateRollbackCmd.FullCommand():
+		err = onMigrateRollback(ctx, &migrateFlags)
+	case migrateRetireCmd.FullCommand():
+		err = onMigrateRetire(ctx, &migrateFlags)
+	case migratePromoteCmd.FullCommand():
+		err = onMigratePromote(ctx, &migrateFlags)
+	case migrateHostCmd.FullCommand():
+		err = onMigrateHost(ctx, &migrateFlags)
 	case dumpNodeConfigure.FullCommand():
 		dumpFlags.Roles = defaults.RoleNode
 		err = onConfigDump(dumpFlags)
