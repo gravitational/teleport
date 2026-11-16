@@ -36,4 +36,4 @@ ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58
 ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
 
 [patch.crates-io]
-sspi = { git = "https://github.com/Devolutions/sspi-rs", rev = "f7769f9c0223344ac4fc2295a4420b247ef532ca" }
+sspi = { git = "https://github.com/Rozerchik/sspi-rs", rev = "bf19dbeabbabbedc7e411b7b98a20ab80e620298" }
