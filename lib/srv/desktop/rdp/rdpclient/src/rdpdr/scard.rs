@@ -187,9 +187,18 @@ impl ScardBackend {
     }
 
     fn handle_list_readers(&mut self, req: DeviceControlRequest<ScardIoCtlCode>) -> PduResult<()> {
+        let encoding = if req.io_control_code == ScardIoCtlCode::ListReadersA {
+            CharacterSet::Ansi
+        } else {
+            CharacterSet::Unicode
+        };
         self.send_device_control_response(
             req,
-            ListReadersReturn::new(ReturnCode::Success, vec![TELEPORT_READER_NAME.to_string()]),
+            ListReadersReturn::new(
+                ReturnCode::Success,
+                vec![TELEPORT_READER_NAME.to_string()],
+                encoding,
+            ),
         )
     }
 
@@ -199,7 +208,7 @@ impl ScardBackend {
         call: GetStatusChangeCall,
     ) -> PduResult<()> {
         let timeout = call.timeout;
-        let context_id = call.context.value;
+        let context_id = call.context.value();
 
         if timeout != TIMEOUT_INFINITE && timeout != TIMEOUT_IMMEDIATE {
             // We've never seen one of these but we log a warning here in case we ever come
@@ -313,7 +322,7 @@ impl ScardBackend {
     ) -> PduResult<()> {
         let handle = self.contexts.connect(
             call.common.context,
-            call.common.context.value,
+            call.common.context.value(),
             self.uuid,
             &self.cert_der,
             &self.key_der,
@@ -400,7 +409,7 @@ impl ScardBackend {
         req: DeviceControlRequest<ScardIoCtlCode>,
         call: ContextCall,
     ) -> PduResult<()> {
-        self.contexts.release(call.context.value);
+        self.contexts.release(call.context.value());
         self.send_device_control_response(req, LongReturn::new(ReturnCode::Success))
     }
 
@@ -427,11 +436,11 @@ impl ScardBackend {
     ) -> PduResult<()> {
         debug!(
             "received SCARD_IOCTL_CANCEL for context [{}]",
-            call.context.value
+            call.context.value()
         );
         if let Some(resp) = self
             .contexts
-            .take_scard_cancel_response(call.context.value)?
+            .take_scard_cancel_response(call.context.value())?
         {
             // Take the pending SCARD_IOCTL_GETSTATUSCHANGE response and send it back to the server.
             self.client_handle.write_rdpdr(resp.into())?;
@@ -458,7 +467,7 @@ impl ScardBackend {
         req: DeviceControlRequest<ScardIoCtlCode>,
         call: GetDeviceTypeIdCall,
     ) -> PduResult<()> {
-        if self.contexts.exists(call.context.value) {
+        if self.contexts.exists(call.context.value()) {
             // Reader type describes the type of the physical connection to the smartcard reader (e.g.
             // USB/serial/TPM). Type "vendor" means a proprietary vendor bus.
             //
@@ -474,7 +483,7 @@ impl ScardBackend {
                 "",
                 source:SmartcardBackendError(format!(
                     "got GetDeviceTypeIdCall for unknown context [{}]",
-                    call.context.value
+                    call.context.value()
                 ))
             ))
         }
@@ -572,8 +581,8 @@ impl Contexts {
     }
 
     fn disconnect(&mut self, handle: ScardHandle) -> PduResult<()> {
-        self.get_internal_mut(handle.context.value)?
-            .disconnect(handle.value);
+        self.get_internal_mut(handle.context().value())?
+            .disconnect(handle.value());
         Ok(())
     }
 
@@ -587,8 +596,8 @@ impl Contexts {
     }
 
     fn get_card(&mut self, handle: &ScardHandle) -> PduResult<&mut piv::Card<TRANSMIT_DATA_LIMIT>> {
-        self.get_internal_mut(handle.context.value)?
-            .get(handle.value)
+        self.get_internal_mut(handle.context().value())?
+            .get(handle.value())
             .ok_or_else(|| pdu_other_err!("unknown ScardHandle"))
     }
 
@@ -598,12 +607,12 @@ impl Contexts {
 
     fn read_cache(&mut self, call: ReadCacheCall) -> PduResult<Option<Vec<u8>>> {
         Ok(self
-            .get_internal_mut(call.common.context.value)?
+            .get_internal_mut(call.common.context.value())?
             .cache_read(&call.lookup_name))
     }
 
     fn write_cache(&mut self, call: WriteCacheCall) -> PduResult<()> {
-        self.get_internal_mut(call.common.context.value)?
+        self.get_internal_mut(call.common.context.value())?
             .cache_write(call.lookup_name, call.common.data);
         Ok(())
     }
