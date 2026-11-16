@@ -3484,7 +3484,7 @@ checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
 [[package]]
 name = "sspi"
 version = "0.24.0"
-source = "git+https://github.com/Devolutions/sspi-rs?rev=2b5018f9def47d4c79d3b87038b5c3fa6e3f8bfb#2b5018f9def47d4c79d3b87038b5c3fa6e3f8bfb"
+source = "git+https://github.com/Rozerchik/sspi-rs?rev=745d53db93caac8549eb00508f70463d3edd6ed7#745d53db93caac8549eb00508f70463d3edd6ed7"
 dependencies = [
  "async-dnssd",
  "async-recursion",
@@ -4399,7 +4399,7 @@ dependencies = [
 [[package]]
 name = "winscard"
 version = "0.5.0"
-source = "git+https://github.com/Devolutions/sspi-rs?rev=2b5018f9def47d4c79d3b87038b5c3fa6e3f8bfb#2b5018f9def47d4c79d3b87038b5c3fa6e3f8bfb"
+source = "git+https://github.com/Rozerchik/sspi-rs?rev=745d53db93caac8549eb00508f70463d3edd6ed7#745d53db93caac8549eb00508f70463d3edd6ed7"
 dependencies = [
  "bitflags 2.13.1",
  "crypto-bigint",
