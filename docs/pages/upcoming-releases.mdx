@@ -92,6 +92,32 @@ Teleport will support multi-monitor Windows desktop sessions.
 Teleport will add the ability to connect to Cisco Identity Services Engine
 (ISE) and automatically discover and enroll Cisco network devices.
 
+### Upcoming changes
+
+#### Retiring nightly rebuilds of released container images
+
+_Effective December 16, 2026._
+
+Teleport currently rebuilds published container images nightly to pull in
+security updates from upstream base images. Because of this, the contents and
+digest behind an exact version tag can change after the release is published.
+
+Starting December 16, 2026, Teleport will stop rebuilding released container
+images. An exact version tag, such as `(=teleport.version=)`, will stay
+unchanged after it is published. Major version tags, such as
+`(=teleport.major_version=)`, will continue to move as new releases are
+published.
+
+Container image dependency fixes, including updates to upstream base images,
+will ship in new Teleport releases. To receive a fix, upgrade to a
+release that contains it.
+
+If you rely on pulling the same exact version tag to receive base image
+updates, update your process to track new Teleport releases before
+December 16, 2026. See [Vulnerability
+Management](./reference/vulnerability-management.mdx) for how Teleport
+investigates and releases dependency fixes.
+
 ## Teleport Cloud
 
 The key deliverables for Teleport Cloud in the next quarter:
