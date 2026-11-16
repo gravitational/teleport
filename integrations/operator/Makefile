@@ -181,18 +181,29 @@ debug-dump-request:
 	done
 
 $(TEST_LOG_DIR):
-	mkdir $(TEST_LOG_DIR)
+	mkdir -p $(TEST_LOG_DIR)
 
 .PHONY: test
-test: generate $(ENVTEST) | $(TEST_LOG_DIR) ## Run tests.
-test: export KUBEBUILDER_ASSETS=$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)
-test:
+test: generate | $(TEST_LOG_DIR) ## Run tests.
+	$(MAKE) --no-print-directory test-ci
+
+# CI tests the committed generated code. Regenerating first costs minutes and nothing diffs the result, while Lint's
+# crds-up-to-date already checks the CRDs.
+.PHONY: test-ci
+test-ci: $(ENVTEST) | $(TEST_LOG_DIR)
+test-ci: export KUBEBUILDER_ASSETS=$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)
+test-ci:
 	gotestsum --junitfile $(TEST_LOG_DIR)/unit-tests-operator.xml --jsonfile $(TEST_LOG_DIR)/unit-tests-operator.json
 
 .PHONY: echo-kubebuilder-assets
 echo-kubebuilder-assets:
 	@echo KUBEBUILDER_ASSETS=$(shell $(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)
 
+# Compiles exactly what test-ci builds. -exec true links the test binaries without running them, and go test never
+# caches results of -exec runs.
+.PHONY: warm-test-ci
+warm-test-ci:
+	go test -exec true ./...
 
 ##@ Build
 
