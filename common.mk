@@ -121,6 +121,7 @@ TOOLS_DIR := $(abspath $(COMMON_MK_DIR)/build.assets/tools)
 GOTESTSUM = "$$( GOWORK=off go -C $(TOOLS_DIR)/gotestsum tool -n gotestsum )"
 GCI = "$$( GOWORK=off go -C $(TOOLS_DIR)/gci tool -n gci )"
 GODA = "$$( GOWORK=off go -C $(TOOLS_DIR)/goda tool -n goda )"
+GOHAWK ?= "$$( GOWORK=off go -C $(TOOLS_DIR)/gohawk tool -n gohawk )"
 BENCHSTAT = "$$( GOWORK=off go -C $(TOOLS_DIR)/benchstat tool -n benchstat )"
 # TOOLING_DIR contains internal tooling
 TOOLING_DIR := $(abspath $(COMMON_MK_DIR)/build.assets/tooling)
