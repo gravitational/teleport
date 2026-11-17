@@ -135,7 +135,8 @@ func (c *CertificateStoreClient) Update(ctx context.Context, tc *tls.Config) err
 					"subject", cert.Subject,
 				)
 
-				if err := c.updateCRL(ctx, cert.Subject.CommonName, cert.SubjectKeyId, keyPair.CRL, ca.GetType(), tc); err != nil {
+				const isOverride = false
+				if err := c.updateCRL(ctx, cert.Subject.CommonName, cert.SubjectKeyId, keyPair.CRL, ca.GetType(), isOverride, tc); err != nil {
 					return trace.Wrap(err)
 				}
 			}
@@ -154,7 +155,8 @@ func (c *CertificateStoreClient) Update(ctx context.Context, tc *tls.Config) err
 			return trace.Wrap(err, "generating CRL")
 		}
 
-		if err := c.updateCRL(ctx, c.cfg.ClusterName, nil, crlDER, caType, tc); err != nil {
+		const isOverride = false
+		if err := c.updateCRL(ctx, c.cfg.ClusterName, nil, crlDER, caType, isOverride, tc); err != nil {
 			return trace.Wrap(err, "updating CRL over LDAP")
 		}
 	}
@@ -235,7 +237,8 @@ func (c *CertificateStoreClient) updateCAOverrideCRLs(ctx context.Context, tc *t
 		logger.DebugContext(ctx, "Updating CA override CRL")
 
 		// Update CRL. Record errors from this step.
-		if err := c.updateCRL(ctx, cert.Subject.CommonName, cert.SubjectKeyId, crlDER, caType, tc); err != nil {
+		const isOverride = true
+		if err := c.updateCRL(ctx, cert.Subject.CommonName, cert.SubjectKeyId, crlDER, caType, isOverride, tc); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -243,7 +246,15 @@ func (c *CertificateStoreClient) updateCAOverrideCRLs(ctx context.Context, tc *t
 	return trace.NewAggregate(errs...)
 }
 
-func (c *CertificateStoreClient) updateCRL(ctx context.Context, issuerCN string, issuerSKID []byte, crlDER []byte, caType types.CertAuthType, tc *tls.Config) error {
+func (c *CertificateStoreClient) updateCRL(
+	ctx context.Context,
+	issuerCN string,
+	issuerSKID []byte,
+	crlDER []byte,
+	caType types.CertAuthType,
+	isOverride bool,
+	tc *tls.Config,
+) error {
 	// Publish the CRL for current cluster CA. For trusted clusters, their
 	// respective windows_desktop_services will publish CRLs of their CAs so we
 	// don't have to do it here.
@@ -261,7 +272,7 @@ func (c *CertificateStoreClient) updateCRL(ctx context.Context, issuerCN string,
 	if err != nil {
 		return trace.Wrap(err)
 	}
-	crlDN, err := CRLDN(issuerCN, issuerSKID, c.cfg.Domain, caType)
+	crlDN, err := CRLDN(issuerCN, issuerSKID, c.cfg.Domain, caType, isOverride)
 	if err != nil {
 		return trace.Wrap(err)
 	}
@@ -285,6 +296,7 @@ func (c *CertificateStoreClient) updateCRL(ctx context.Context, issuerCN string,
 	logger := c.cfg.Logger.With(
 		"ca_type", caType,
 		"dn", crlDN,
+		"is_override", isOverride,
 	)
 
 	// Create the CRL object itself.

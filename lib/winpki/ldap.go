@@ -828,45 +828,86 @@ func crlContainerDN(domain string, caType types.CertAuthType) (string, error) {
 	), nil
 }
 
+// CRLCNOverridePrefix is prepended to the CRL CN of a CA override issuer so its
+// AD CRL object can coexist with the self-signed CA's object. An override wraps
+// the same key as the self-signed CA, so both derive the same SKID that would
+// otherwise compute an identical CN.
+const CRLCNOverridePrefix = "O_"
+
 // CRLCN computes the common name for a Teleport CRL in Windows environments.
 // The issuer SKID is optional, but should generally be set for compatibility
-// with clusters having more than one issuer (like those using HSMs).
-func CRLCN(issuerCN string, issuerSKID []byte) string {
-	name := issuerCN
-	if len(issuerSKID) > 0 {
-		id := base32.HexEncoding.WithPadding(base32.NoPadding).EncodeToString(issuerSKID)
-		name = id + "_" + name
+// with clusters having more than one issuer (like those using HSMs). Set
+// isOverride to true when the issuing cert is a CA override cert so that
+// CRLCNOverridePrefix is added to the common name.
+func CRLCN(issuerCN string, issuerSKID []byte, isOverride bool) string {
+	var name strings.Builder
+	if isOverride {
+		name.WriteString(CRLCNOverridePrefix)
 	}
+	if len(issuerSKID) > 0 {
+		name.WriteString(base32.HexEncoding.WithPadding(base32.NoPadding).EncodeToString(issuerSKID))
+		name.WriteString("_")
+	}
+	name.WriteString(issuerCN)
 	// The limit on the CN attribute should be 64 characters, but in practice
 	// we observe that certutil.exe truncates the CN as soon as it exceeds 51 characters.
-	return name[:min(len(name), 51)]
+	return name.String()[:min(name.Len(), 51)]
 }
 
 // CRLDN computes the distinguished name for a Teleport CRL in Windows environments.
 // The issuer SKID is optional, but should generally be set for compatibility
-// with clusters having more than one issuer (like those using HSMs).
-func CRLDN(issuerCN string, issuerSKID []byte, activeDirectoryDomain string, caType types.CertAuthType) (string, error) {
+// with clusters having more than one issuer (like those using HSMs). Set
+// isOverride to true when the issuing cert is a CA override cert so that
+// CRLCNOverridePrefix is added to the distinguished name.
+func CRLDN(issuerCN string, issuerSKID []byte, activeDirectoryDomain string, caType types.CertAuthType, isOverride bool) (string, error) {
 	containerDN, err := crlContainerDN(activeDirectoryDomain, caType)
 	if err != nil {
 		return "", trace.Wrap(err)
 	}
-	return fmt.Sprintf("CN=%s,%s", CRLCN(issuerCN, issuerSKID), containerDN), nil
+	return fmt.Sprintf("CN=%s,%s", CRLCN(issuerCN, issuerSKID, isOverride), containerDN), nil
 }
 
-// CRLDistributionPoint computes the CRL distribution point for certs issued.
-func CRLDistributionPoint(activeDirectoryDomain string, caType types.CertAuthType, issuer *tlsca.CertAuthority, includeSKID bool) (string, error) {
+// CRLDistributionPoints computes the CRL distribution points for certs issued.
+// Self-signed issuers get a single CDP. Override issuers get two: the CDP
+// containing a DN with CRLCNOverridePrefix and the unprefixed DN. The first CDP
+// is authoritative and the second is a fallback for environments still running
+// with published override CRLs with the unprefixed DN.
+//
+// TODO(cthach): DELETE IN V20.0.0 legacy fallback CDP when all Teleport
+// clusters are using override CRLs with published with the CRLCNOverridePrefix.
+func CRLDistributionPoints(
+	activeDirectoryDomain string,
+	caType types.CertAuthType,
+	issuer *tlsca.CertAuthority,
+	includeSKID bool,
+	isOverride bool,
+) ([]string, error) {
 	var issuerSKID []byte
 	if includeSKID {
 		issuerSKID = issuer.Cert.SubjectKeyId
 	}
-	crlDN, err := CRLDN(issuer.Cert.Subject.CommonName, issuerSKID, activeDirectoryDomain, caType)
-	if err != nil {
-		return "", trace.Wrap(err)
+
+	toCDP := func(dn string) string {
+		return "ldap:///" + dn + "?certificateRevocationList?base?objectClass=cRLDistributionPoint"
 	}
 
-	return fmt.Sprintf(
-		"ldap:///%s?certificateRevocationList?base?objectClass=cRLDistributionPoint", crlDN,
-	), nil
+	var cdps []string
+
+	if isOverride {
+		overrideDN, err := CRLDN(issuer.Cert.Subject.CommonName, issuerSKID, activeDirectoryDomain, caType, true)
+		if err != nil {
+			return nil, trace.Wrap(err, "override CRLDN")
+		}
+		cdps = append(cdps, toCDP(overrideDN))
+	}
+
+	selfDN, err := CRLDN(issuer.Cert.Subject.CommonName, issuerSKID, activeDirectoryDomain, caType, false)
+	if err != nil {
+		return nil, trace.Wrap(err, "self-signed CRLDN")
+	}
+	cdps = append(cdps, toCDP(selfDN))
+
+	return cdps, nil
 }
 
 // crlKeyName returns the appropriate LDAP key given the CA type.

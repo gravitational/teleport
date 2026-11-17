@@ -218,17 +218,17 @@ func (a *Server) generateDatabaseCert(
 		certReq.ExtraExtensions = filterExtensions(a.CloseContext(), a.logger, csr.Extensions, oidExtKeyUsage, oidSubjectAltName, oidADUserMapping)
 		certReq.KeyUsage = x509.KeyUsageDigitalSignature
 		// CRL Distribution Points (CDP) are required for Windows smartcard certs.
-		// The CDP is computed here by the auth server issuing the cert and not provided
-		// by the client because the CDP is based on the identity of the issuer, which is
+		// The CDPs are computed here by the auth server issuing the cert and not provided
+		// by the client because the CDPs are based on the identity of the issuer, which is
 		// necessary in order to support clusters with multiple issuing certs (HSMs).
-		// If there's only 1 active key we don't include SKID in CDP for backward compatibility.
+		// If there's only 1 active key we don't include SKID in a CDP for backward compatibility.
 		if req.CRLDomain != "" {
 			includeSKID := len(ca.GetActiveKeys().TLS) > 1 || overrideActive
-			cdp, err := winpki.CRLDistributionPoint(req.CRLDomain, types.DatabaseClientCA, tlsCA, includeSKID)
+			cdps, err := winpki.CRLDistributionPoints(req.CRLDomain, types.DatabaseClientCA, tlsCA, includeSKID, overrideActive)
 			if err != nil {
 				return nil, trace.Wrap(err)
 			}
-			certReq.CRLDistributionPoints = []string{cdp}
+			certReq.CRLDistributionPoints = cdps
 		} else if req.CRLEndpoint != "" {
 			// legacy clients will specify CRL endpoint instead of CRL domain
 			// DELETE IN v20 (zmb3)

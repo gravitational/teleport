@@ -641,9 +641,9 @@ func (a *AuthCommand) ExportCRL(ctx context.Context, clusterAPI authCommandClien
 
 		var crlCN string
 		if len(tlsKeys) > 1 || out.IsOverride {
-			crlCN = winpki.CRLCN(out.Cert.Subject.CommonName, out.Cert.SubjectKeyId)
+			crlCN = winpki.CRLCN(out.Cert.Subject.CommonName, out.Cert.SubjectKeyId, out.IsOverride)
 		} else {
-			crlCN = winpki.CRLCN(out.Cert.Subject.CommonName, nil)
+			crlCN = winpki.CRLCN(out.Cert.Subject.CommonName, nil, out.IsOverride)
 		}
 		commands[i] = fmt.Sprintf("certutil -dspublish %s TeleportDB %q", filename, crlCN)
 	}

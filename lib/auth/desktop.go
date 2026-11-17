@@ -141,15 +141,15 @@ func (a *Server) GenerateWindowsDesktopCert(ctx context.Context, req *proto.Wind
 	// for users wanting to RDP. They are not required for the service account
 	// cert that Teleport itself uses to authenticate for LDAP.
 	//
-	// The CDP is computed here by the auth server issuing the cert and not provided
-	// by the client because the CDP is based on the identity of the issuer, which is
+	// The CDPs are computed here by the auth server issuing the cert and not provided
+	// by the client because the CDPs are based on the identity of the issuer, which is
 	// necessary in order to support clusters with multiple issuing certs (HSMs).
 	if req.CRLDomain != "" {
-		cdp, err := winpki.CRLDistributionPoint(req.CRLDomain, caID.Type, tlsCA, true)
+		cdps, err := winpki.CRLDistributionPoints(req.CRLDomain, caID.Type, tlsCA, true, overrideResult.OverrideActive)
 		if err != nil {
 			return nil, trace.Wrap(err)
 		}
-		certReq.CRLDistributionPoints = []string{cdp}
+		certReq.CRLDistributionPoints = cdps
 	} else if req.CRLEndpoint != "" {
 		// Legacy clients will specify CRL endpoint instead of CRL domain.
 		// DELETE IN v20 (zmb3): v19 clients will no longer be setting CRLEndpoint
