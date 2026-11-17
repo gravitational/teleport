@@ -104,6 +104,15 @@ type payload struct {
 	// ConvertFromProtoFunc is the function converting the protobuf struct to the internal
 	// struct. Defaults to "FromProto" if empty.
 	ConvertFromProtoFunc string
+	// SchemaFunc is the SchemaPackage function returning the schema. Defaults
+	// to "GenSchema<TypeName>".
+	SchemaFunc string
+	// CopyFromTerraformFunc is the SchemaPackage function converting Terraform
+	// to the resource. Defaults to "Copy<TypeName>FromTerraform".
+	CopyFromTerraformFunc string
+	// CopyToTerraformFunc is the SchemaPackage function converting the resource
+	// to Terraform. Defaults to "Copy<TypeName>ToTerraform".
+	CopyToTerraformFunc string
 	// PropagatedFields is a list of fields that must be copied from the
 	// existing resource when we're updating it. For example:
 	// "Spec.Audit.NextAuditDate" in AccessList resource
@@ -205,6 +214,15 @@ func (p *payload) CheckAndSetDefaults() error {
 	}
 	if p.SchemaPackagePath == "" {
 		p.SchemaPackagePath = "github.com/gravitational/teleport/integrations/terraform/tfschema"
+	}
+	if p.SchemaFunc == "" {
+		p.SchemaFunc = "GenSchema" + p.TypeName
+	}
+	if p.CopyFromTerraformFunc == "" {
+		p.CopyFromTerraformFunc = "Copy" + p.TypeName + "FromTerraform"
+	}
+	if p.CopyToTerraformFunc == "" {
+		p.CopyToTerraformFunc = "Copy" + p.TypeName + "ToTerraform"
 	}
 	if p.StatePoll != nil {
 		if len(p.StatePoll.StatePath) == 0 {
@@ -647,7 +665,10 @@ var (
 		IsPlainStruct: true,
 		// As 153-style resources don't have CheckAndSetDefaults, we must set the Kind manually.
 		// We import the package containing kinds, then use ForceSetKind.
-		ForceSetKind: `"workload_identity"`,
+		ForceSetKind:          `"workload_identity"`,
+		SchemaFunc:            "GenSchemaWorkloadIdentityWithExtraClaims",
+		CopyFromTerraformFunc: "CopyWorkloadIdentityFromTerraformWithExtraClaims",
+		CopyToTerraformFunc:   "CopyWorkloadIdentityToTerraformWithExtraClaims",
 	}
 
 	autoUpdateVersion = payload{

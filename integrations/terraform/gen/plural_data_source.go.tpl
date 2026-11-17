@@ -46,7 +46,7 @@ type dataSourceTeleport{{.Name}} struct {
 
 // GetSchema returns the data source schema
 func (r dataSourceTeleport{{.Name}}Type) GetSchema(ctx context.Context) (tfsdk.Schema, diag.Diagnostics) {
-	return {{.SchemaPackage}}.GenSchema{{.TypeName}}(ctx)
+	return {{.SchemaPackage}}.{{.SchemaFunc}}(ctx)
 }
 
 // NewDataSource creates the empty data source
@@ -139,7 +139,7 @@ func (r dataSourceTeleport{{.Name}}) Read(ctx context.Context, req tfsdk.ReadDat
 	{{else}}
 	{{.VarName}} := {{.VarName}}I.(*{{.ProtoPackage}}.{{.TypeName}})
 	{{- end}}
-	diags = {{.SchemaPackage}}.Copy{{.TypeName}}ToTerraform(ctx, {{.VarName}}, &state)
+	diags = {{.SchemaPackage}}.{{.CopyToTerraformFunc}}(ctx, {{.VarName}}, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

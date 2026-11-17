@@ -41,7 +41,7 @@ type dataSourceTeleportWorkloadIdentity struct {
 
 // GetSchema returns the data source schema
 func (r dataSourceTeleportWorkloadIdentityType) GetSchema(ctx context.Context) (tfsdk.Schema, diag.Diagnostics) {
-	return schemav1.GenSchemaWorkloadIdentity(ctx)
+	return schemav1.GenSchemaWorkloadIdentityWithExtraClaims(ctx)
 }
 
 // NewDataSource creates the empty data source
@@ -83,7 +83,7 @@ func (r dataSourceTeleportWorkloadIdentity) Read(ctx context.Context, req tfsdk.
 
 	workloadIdentity := workloadIdentityI
 	
-	diags = schemav1.CopyWorkloadIdentityToTerraform(ctx, workloadIdentity, &state)
+	diags = schemav1.CopyWorkloadIdentityToTerraformWithExtraClaims(ctx, workloadIdentity, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return

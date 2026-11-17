@@ -30,6 +30,14 @@ injected_fields:
       computed: true
       plan_modifiers:
         - "github.com/hashicorp/terraform-plugin-framework/tfsdk.UseStateForUnknown()"
+  WorkloadIdentity.spec.spiffe.jwt:
+    - name: extra_claims_json
+      type: github.com/hashicorp/terraform-plugin-framework/types.StringType
+      optional: true
+      validators:
+        - "github.com/gravitational/teleport/integrations/terraform/tfschema/resource153.JSONObjectValidator()"
+      plan_modifiers:
+        - "github.com/gravitational/teleport/integrations/terraform/tfschema/resource153.JSONEqualPlanModifier()"
 
 # These fields will be excluded
 exclude_fields:
@@ -37,7 +45,8 @@ exclude_fields:
   - "WorkloadIdentity.metadata.id"
 
   # The extra_claims field is a `google.protobuf.Struct` which isn't currently
-  # supported by protoc-gen-terraform.
+  # supported by protoc-gen-terraform, so it's exposed as the injected
+  # extra_claims_json instead.
   #
   # https://github.com/gravitational/protoc-gen-terraform/issues/52
   - "WorkloadIdentity.spec.spiffe.jwt.extra_claims"

@@ -43,7 +43,7 @@ type resourceTeleportWorkloadIdentity struct {
 
 // GetSchema returns the resource schema
 func (r resourceTeleportWorkloadIdentityType) GetSchema(ctx context.Context) (tfsdk.Schema, diag.Diagnostics) {
-	return schemav1.GenSchemaWorkloadIdentity(ctx)
+	return schemav1.GenSchemaWorkloadIdentityWithExtraClaims(ctx)
 }
 
 // NewResource creates the empty resource
@@ -68,7 +68,7 @@ func (r resourceTeleportWorkloadIdentity) Create(ctx context.Context, req tfsdk.
 	}
 
 	workloadIdentity := &workloadidentityv1.WorkloadIdentity{}
-	diags = schemav1.CopyWorkloadIdentityFromTerraform(ctx, plan, workloadIdentity)
+	diags = schemav1.CopyWorkloadIdentityFromTerraformWithExtraClaims(ctx, plan, workloadIdentity)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -136,7 +136,7 @@ func (r resourceTeleportWorkloadIdentity) Create(ctx context.Context, req tfsdk.
 	
 	workloadIdentity = workloadIdentityResource
 
-	diags = schemav1.CopyWorkloadIdentityToTerraform(ctx, workloadIdentity, &plan)
+	diags = schemav1.CopyWorkloadIdentityToTerraformWithExtraClaims(ctx, workloadIdentity, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -178,7 +178,7 @@ func (r resourceTeleportWorkloadIdentity) Read(ctx context.Context, req tfsdk.Re
 		return
 	}
 	workloadIdentity := workloadIdentityI
-	diags = schemav1.CopyWorkloadIdentityToTerraform(ctx, workloadIdentity, &state)
+	diags = schemav1.CopyWorkloadIdentityToTerraformWithExtraClaims(ctx, workloadIdentity, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -206,7 +206,7 @@ func (r resourceTeleportWorkloadIdentity) Update(ctx context.Context, req tfsdk.
 	}
 
 	workloadIdentity := &workloadidentityv1.WorkloadIdentity{}
-	diags = schemav1.CopyWorkloadIdentityFromTerraform(ctx, plan, workloadIdentity)
+	diags = schemav1.CopyWorkloadIdentityFromTerraformWithExtraClaims(ctx, plan, workloadIdentity)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -262,7 +262,7 @@ func (r resourceTeleportWorkloadIdentity) Update(ctx context.Context, req tfsdk.
 
 	workloadIdentityResource = workloadIdentityI
 	
-	diags = schemav1.CopyWorkloadIdentityToTerraform(ctx, workloadIdentity, &plan)
+	diags = schemav1.CopyWorkloadIdentityToTerraformWithExtraClaims(ctx, workloadIdentity, &plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -312,7 +312,7 @@ func (r resourceTeleportWorkloadIdentity) ImportState(ctx context.Context, req t
 		return
 	}
 
-	diags = schemav1.CopyWorkloadIdentityToTerraform(ctx, workloadIdentityResource, &state)
+	diags = schemav1.CopyWorkloadIdentityToTerraformWithExtraClaims(ctx, workloadIdentityResource, &state)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
