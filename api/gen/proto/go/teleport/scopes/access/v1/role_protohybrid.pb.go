@@ -1401,7 +1401,11 @@ type ScopedRoleApp struct {
 	// If empty, the defaults block value (or global default) applies.
 	Lock *Lock `protobuf:"bytes,5,opt,name=lock,proto3" json:"lock,omitempty"`
 	// AWS contains the AWS configuration for the scoped role.
-	Aws           *ScopedRoleApp_AWS `protobuf:"bytes,6,opt,name=aws,proto3" json:"aws,omitempty"`
+	Aws *ScopedRoleApp_AWS `protobuf:"bytes,6,opt,name=aws,proto3" json:"aws,omitempty"`
+	// GCP contains the GCP configuration for the scoped role.
+	Gcp *ScopedRoleApp_GCP `protobuf:"bytes,9,opt,name=gcp,proto3" json:"gcp,omitempty"`
+	// Azure contains the Azure configuration for the scoped role.
+	Azure         *ScopedRoleApp_Azure `protobuf:"bytes,10,opt,name=azure,proto3" json:"azure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1473,6 +1477,20 @@ func (x *ScopedRoleApp) GetAws() *ScopedRoleApp_AWS {
 	return nil
 }
 
+func (x *ScopedRoleApp) GetGcp() *ScopedRoleApp_GCP {
+	if x != nil {
+		return x.Gcp
+	}
+	return nil
+}
+
+func (x *ScopedRoleApp) GetAzure() *ScopedRoleApp_Azure {
+	if x != nil {
+		return x.Azure
+	}
+	return nil
+}
+
 func (x *ScopedRoleApp) SetLabels(v []*v11.Label) {
 	x.Labels = v
 }
@@ -1497,6 +1515,14 @@ func (x *ScopedRoleApp) SetAws(v *ScopedRoleApp_AWS) {
 	x.Aws = v
 }
 
+func (x *ScopedRoleApp) SetGcp(v *ScopedRoleApp_GCP) {
+	x.Gcp = v
+}
+
+func (x *ScopedRoleApp) SetAzure(v *ScopedRoleApp_Azure) {
+	x.Azure = v
+}
+
 func (x *ScopedRoleApp) HasDisconnectExpiredCert() bool {
 	if x == nil {
 		return false
@@ -1518,6 +1544,20 @@ func (x *ScopedRoleApp) HasAws() bool {
 	return x.Aws != nil
 }
 
+func (x *ScopedRoleApp) HasGcp() bool {
+	if x == nil {
+		return false
+	}
+	return x.Gcp != nil
+}
+
+func (x *ScopedRoleApp) HasAzure() bool {
+	if x == nil {
+		return false
+	}
+	return x.Azure != nil
+}
+
 func (x *ScopedRoleApp) ClearDisconnectExpiredCert() {
 	x.DisconnectExpiredCert = nil
 }
@@ -1528,6 +1568,14 @@ func (x *ScopedRoleApp) ClearLock() {
 
 func (x *ScopedRoleApp) ClearAws() {
 	x.Aws = nil
+}
+
+func (x *ScopedRoleApp) ClearGcp() {
+	x.Gcp = nil
+}
+
+func (x *ScopedRoleApp) ClearAzure() {
+	x.Azure = nil
 }
 
 type ScopedRoleApp_builder struct {
@@ -1550,6 +1598,10 @@ type ScopedRoleApp_builder struct {
 	Lock *Lock
 	// AWS contains the AWS configuration for the scoped role.
 	Aws *ScopedRoleApp_AWS
+	// GCP contains the GCP configuration for the scoped role.
+	Gcp *ScopedRoleApp_GCP
+	// Azure contains the Azure configuration for the scoped role.
+	Azure *ScopedRoleApp_Azure
 }
 
 func (b0 ScopedRoleApp_builder) Build() *ScopedRoleApp {
@@ -1562,6 +1614,8 @@ func (b0 ScopedRoleApp_builder) Build() *ScopedRoleApp {
 	x.DisconnectExpiredCert = b.DisconnectExpiredCert
 	x.Lock = b.Lock
 	x.Aws = b.Aws
+	x.Gcp = b.Gcp
+	x.Azure = b.Azure
 	return m0
 }
 
@@ -2349,7 +2403,7 @@ func (b0 KubeResource_builder) Build() *KubeResource {
 // AWS specifies the AWS configuration for the scoped role.
 type ScopedRoleApp_AWS struct {
 	state protoimpl.MessageState `protogen:"hybrid.v1"`
-	// RoleArns specifies the AWS role ARNs to allow for this scoped app.
+	// RoleArns specifies the AWS role ARNs to allow for this scoped role.
 	RoleArns      []string `protobuf:"bytes,1,rep,name=role_arns,json=roleArns,proto3" json:"role_arns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2394,7 +2448,7 @@ func (x *ScopedRoleApp_AWS) SetRoleArns(v []string) {
 type ScopedRoleApp_AWS_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	// RoleArns specifies the AWS role ARNs to allow for this scoped app.
+	// RoleArns specifies the AWS role ARNs to allow for this scoped role.
 	RoleArns []string
 }
 
@@ -2403,6 +2457,126 @@ func (b0 ScopedRoleApp_AWS_builder) Build() *ScopedRoleApp_AWS {
 	b, x := &b0, m0
 	_, _ = b, x
 	x.RoleArns = b.RoleArns
+	return m0
+}
+
+// GCP specifies the GCP configuration for the scoped role.
+type ScopedRoleApp_GCP struct {
+	state protoimpl.MessageState `protogen:"hybrid.v1"`
+	// ServiceAccounts specifies the GCP service accounts to allow for this scoped role.
+	ServiceAccounts []string `protobuf:"bytes,1,rep,name=service_accounts,json=serviceAccounts,proto3" json:"service_accounts,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ScopedRoleApp_GCP) Reset() {
+	*x = ScopedRoleApp_GCP{}
+	mi := &file_teleport_scopes_access_v1_role_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopedRoleApp_GCP) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopedRoleApp_GCP) ProtoMessage() {}
+
+func (x *ScopedRoleApp_GCP) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_scopes_access_v1_role_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ScopedRoleApp_GCP) GetServiceAccounts() []string {
+	if x != nil {
+		return x.ServiceAccounts
+	}
+	return nil
+}
+
+func (x *ScopedRoleApp_GCP) SetServiceAccounts(v []string) {
+	x.ServiceAccounts = v
+}
+
+type ScopedRoleApp_GCP_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// ServiceAccounts specifies the GCP service accounts to allow for this scoped role.
+	ServiceAccounts []string
+}
+
+func (b0 ScopedRoleApp_GCP_builder) Build() *ScopedRoleApp_GCP {
+	m0 := &ScopedRoleApp_GCP{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.ServiceAccounts = b.ServiceAccounts
+	return m0
+}
+
+// Azure specifies the Azure configuration for the scoped role.
+type ScopedRoleApp_Azure struct {
+	state protoimpl.MessageState `protogen:"hybrid.v1"`
+	// Identities specifies the Azure identities to allow for this scoped role.
+	Identities    []string `protobuf:"bytes,1,rep,name=identities,proto3" json:"identities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScopedRoleApp_Azure) Reset() {
+	*x = ScopedRoleApp_Azure{}
+	mi := &file_teleport_scopes_access_v1_role_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScopedRoleApp_Azure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScopedRoleApp_Azure) ProtoMessage() {}
+
+func (x *ScopedRoleApp_Azure) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_scopes_access_v1_role_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *ScopedRoleApp_Azure) GetIdentities() []string {
+	if x != nil {
+		return x.Identities
+	}
+	return nil
+}
+
+func (x *ScopedRoleApp_Azure) SetIdentities(v []string) {
+	x.Identities = v
+}
+
+type ScopedRoleApp_Azure_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Identities specifies the Azure identities to allow for this scoped role.
+	Identities []string
+}
+
+func (b0 ScopedRoleApp_Azure_builder) Build() *ScopedRoleApp_Azure {
+	m0 := &ScopedRoleApp_Azure{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.Identities = b.Identities
 	return m0
 }
 
@@ -2473,16 +2647,25 @@ const file_teleport_scopes_access_v1_role_proto_rawDesc = "" +
 	"\x10label_expression\x18\b \x01(\tR\x0flabelExpressionB\x1a\n" +
 	"\x18_disconnect_expired_cert\"N\n" +
 	"\x1aScopedRoleWorkloadIdentity\x120\n" +
-	"\x06labels\x18\x01 \x03(\v2\x18.teleport.label.v1.LabelR\x06labels\"\x8e\x03\n" +
+	"\x06labels\x18\x01 \x03(\v2\x18.teleport.label.v1.LabelR\x06labels\"\xef\x04\n" +
 	"\rScopedRoleApp\x120\n" +
 	"\x06labels\x18\x01 \x03(\v2\x18.teleport.label.v1.LabelR\x06labels\x12)\n" +
 	"\x10label_expression\x18\x02 \x01(\tR\x0flabelExpression\x12.\n" +
 	"\x13client_idle_timeout\x18\x03 \x01(\tR\x11clientIdleTimeout\x12;\n" +
 	"\x17disconnect_expired_cert\x18\x04 \x01(\bH\x00R\x15disconnectExpiredCert\x88\x01\x01\x123\n" +
 	"\x04lock\x18\x05 \x01(\v2\x1f.teleport.scopes.access.v1.LockR\x04lock\x12>\n" +
-	"\x03aws\x18\x06 \x01(\v2,.teleport.scopes.access.v1.ScopedRoleApp.AWSR\x03aws\x1a\"\n" +
+	"\x03aws\x18\x06 \x01(\v2,.teleport.scopes.access.v1.ScopedRoleApp.AWSR\x03aws\x12>\n" +
+	"\x03gcp\x18\t \x01(\v2,.teleport.scopes.access.v1.ScopedRoleApp.GCPR\x03gcp\x12D\n" +
+	"\x05azure\x18\n" +
+	" \x01(\v2..teleport.scopes.access.v1.ScopedRoleApp.AzureR\x05azure\x1a\"\n" +
 	"\x03AWS\x12\x1b\n" +
-	"\trole_arns\x18\x01 \x03(\tR\broleArnsB\x1a\n" +
+	"\trole_arns\x18\x01 \x03(\tR\broleArns\x1a0\n" +
+	"\x03GCP\x12)\n" +
+	"\x10service_accounts\x18\x01 \x03(\tR\x0fserviceAccounts\x1a'\n" +
+	"\x05Azure\x12\x1e\n" +
+	"\n" +
+	"identities\x18\x01 \x03(\tR\n" +
+	"identitiesB\x1a\n" +
 	"\x18_disconnect_expired_cert\"@\n" +
 	"\n" +
 	"ScopedRule\x12\x1c\n" +
@@ -2523,7 +2706,7 @@ const file_teleport_scopes_access_v1_role_proto_rawDesc = "" +
 	"\x05verbs\x18\x04 \x03(\tR\x05verbs\x12\x1b\n" +
 	"\tapi_group\x18\x05 \x01(\tR\bapiGroupBWZUgithub.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/access/v1;accessv1b\x06proto3"
 
-var file_teleport_scopes_access_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_teleport_scopes_access_v1_role_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_teleport_scopes_access_v1_role_proto_goTypes = []any{
 	(*ScopedRole)(nil),                 // 0: teleport.scopes.access.v1.ScopedRole
 	(*ScopedRoleSpec)(nil),             // 1: teleport.scopes.access.v1.ScopedRoleSpec
@@ -2543,11 +2726,13 @@ var file_teleport_scopes_access_v1_role_proto_goTypes = []any{
 	(*Lock)(nil),                       // 15: teleport.scopes.access.v1.Lock
 	(*KubeResource)(nil),               // 16: teleport.scopes.access.v1.KubeResource
 	(*ScopedRoleApp_AWS)(nil),          // 17: teleport.scopes.access.v1.ScopedRoleApp.AWS
-	(*v1.Metadata)(nil),                // 18: teleport.header.v1.Metadata
-	(*v11.Label)(nil),                  // 19: teleport.label.v1.Label
+	(*ScopedRoleApp_GCP)(nil),          // 18: teleport.scopes.access.v1.ScopedRoleApp.GCP
+	(*ScopedRoleApp_Azure)(nil),        // 19: teleport.scopes.access.v1.ScopedRoleApp.Azure
+	(*v1.Metadata)(nil),                // 20: teleport.header.v1.Metadata
+	(*v11.Label)(nil),                  // 21: teleport.label.v1.Label
 }
 var file_teleport_scopes_access_v1_role_proto_depIdxs = []int32{
-	18, // 0: teleport.scopes.access.v1.ScopedRole.metadata:type_name -> teleport.header.v1.Metadata
+	20, // 0: teleport.scopes.access.v1.ScopedRole.metadata:type_name -> teleport.header.v1.Metadata
 	1,  // 1: teleport.scopes.access.v1.ScopedRole.spec:type_name -> teleport.scopes.access.v1.ScopedRoleSpec
 	3,  // 2: teleport.scopes.access.v1.ScopedRoleSpec.defaults:type_name -> teleport.scopes.access.v1.ScopedRoleDefaults
 	8,  // 3: teleport.scopes.access.v1.ScopedRoleSpec.rules:type_name -> teleport.scopes.access.v1.ScopedRule
@@ -2558,26 +2743,28 @@ var file_teleport_scopes_access_v1_role_proto_depIdxs = []int32{
 	2,  // 8: teleport.scopes.access.v1.ScopedRoleSpec.evaluation:type_name -> teleport.scopes.access.v1.ScopedRoleEvaluation
 	14, // 9: teleport.scopes.access.v1.ScopedRoleDefaults.session_recording:type_name -> teleport.scopes.access.v1.SessionRecording
 	15, // 10: teleport.scopes.access.v1.ScopedRoleDefaults.lock:type_name -> teleport.scopes.access.v1.Lock
-	19, // 11: teleport.scopes.access.v1.ScopedRoleSSH.labels:type_name -> teleport.label.v1.Label
+	21, // 11: teleport.scopes.access.v1.ScopedRoleSSH.labels:type_name -> teleport.label.v1.Label
 	9,  // 12: teleport.scopes.access.v1.ScopedRoleSSH.port_forwarding:type_name -> teleport.scopes.access.v1.SSHPortForwarding
 	12, // 13: teleport.scopes.access.v1.ScopedRoleSSH.host_user_creation:type_name -> teleport.scopes.access.v1.CreateHostUser
 	13, // 14: teleport.scopes.access.v1.ScopedRoleSSH.enhanced_recording:type_name -> teleport.scopes.access.v1.EnhancedRecording
 	14, // 15: teleport.scopes.access.v1.ScopedRoleSSH.session_recording:type_name -> teleport.scopes.access.v1.SessionRecording
 	15, // 16: teleport.scopes.access.v1.ScopedRoleSSH.lock:type_name -> teleport.scopes.access.v1.Lock
-	19, // 17: teleport.scopes.access.v1.ScopedRoleKube.labels:type_name -> teleport.label.v1.Label
+	21, // 17: teleport.scopes.access.v1.ScopedRoleKube.labels:type_name -> teleport.label.v1.Label
 	16, // 18: teleport.scopes.access.v1.ScopedRoleKube.resources:type_name -> teleport.scopes.access.v1.KubeResource
 	15, // 19: teleport.scopes.access.v1.ScopedRoleKube.lock:type_name -> teleport.scopes.access.v1.Lock
-	19, // 20: teleport.scopes.access.v1.ScopedRoleWorkloadIdentity.labels:type_name -> teleport.label.v1.Label
-	19, // 21: teleport.scopes.access.v1.ScopedRoleApp.labels:type_name -> teleport.label.v1.Label
+	21, // 20: teleport.scopes.access.v1.ScopedRoleWorkloadIdentity.labels:type_name -> teleport.label.v1.Label
+	21, // 21: teleport.scopes.access.v1.ScopedRoleApp.labels:type_name -> teleport.label.v1.Label
 	15, // 22: teleport.scopes.access.v1.ScopedRoleApp.lock:type_name -> teleport.scopes.access.v1.Lock
 	17, // 23: teleport.scopes.access.v1.ScopedRoleApp.aws:type_name -> teleport.scopes.access.v1.ScopedRoleApp.AWS
-	10, // 24: teleport.scopes.access.v1.SSHPortForwarding.local:type_name -> teleport.scopes.access.v1.SSHLocalPortForwarding
-	11, // 25: teleport.scopes.access.v1.SSHPortForwarding.remote:type_name -> teleport.scopes.access.v1.SSHRemotePortForwarding
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	18, // 24: teleport.scopes.access.v1.ScopedRoleApp.gcp:type_name -> teleport.scopes.access.v1.ScopedRoleApp.GCP
+	19, // 25: teleport.scopes.access.v1.ScopedRoleApp.azure:type_name -> teleport.scopes.access.v1.ScopedRoleApp.Azure
+	10, // 26: teleport.scopes.access.v1.SSHPortForwarding.local:type_name -> teleport.scopes.access.v1.SSHLocalPortForwarding
+	11, // 27: teleport.scopes.access.v1.SSHPortForwarding.remote:type_name -> teleport.scopes.access.v1.SSHRemotePortForwarding
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_teleport_scopes_access_v1_role_proto_init() }
@@ -2598,7 +2785,7 @@ func file_teleport_scopes_access_v1_role_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teleport_scopes_access_v1_role_proto_rawDesc), len(file_teleport_scopes_access_v1_role_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
