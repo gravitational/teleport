@@ -606,13 +606,11 @@ func (c *ServerContext) GetJoinParams() (string, types.SessionParticipantMode) {
 // CreateOrJoinSession will look in the SessionRegistry for the session ID. If
 // no session is found, a new one is created. If one is found, it is returned.
 func (c *ServerContext) CreateOrJoinSession(reg *SessionRegistry) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	// As SSH conversation progresses, at some point a session will be created and
 	// its ID will be added to the environment
-	ssid, found := c.getEnvLocked(sshutils.SessionEnvVar)
+	ssid, found := c.GetEnv(sshutils.SessionEnvVar)
 	if !found {
-		c.sessionID = rsession.NewID()
+		c.setSessionID(rsession.NewID())
 		c.Logger.Debugf("Will create new session for SSH connection %v.", c.ServerConn.RemoteAddr())
 		return nil
 	}
@@ -625,7 +623,7 @@ func (c *ServerContext) CreateOrJoinSession(reg *SessionRegistry) error {
 
 	// Record the requested session ID if the session exists.
 	if sess, found := reg.findSession(*id); found {
-		c.sessionID = *id
+		c.setSessionID(*id)
 		c.Logger.Debugf("Will join session %v for SSH connection %v.", sess.id, c.ServerConn.RemoteAddr())
 	} else {
 		// TODO(capnspacehook): DELETE IN 17.0.0 - by then all supported
@@ -635,11 +633,17 @@ func (c *ServerContext) CreateOrJoinSession(reg *SessionRegistry) error {
 		//
 		// to prevent the user from controlling the session ID, generate
 		// a new one
-		c.sessionID = rsession.NewID()
+		c.setSessionID(rsession.NewID())
 		c.Logger.Debugf("Will create new session for SSH connection %v.", c.ServerConn.RemoteAddr())
 	}
 
 	return nil
+}
+
+func (c *ServerContext) setSessionID(id rsession.ID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sessionID = id
 }
 
 // TrackActivity keeps track of all activity on ssh.Channel. The caller should
