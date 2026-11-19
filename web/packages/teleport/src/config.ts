@@ -262,6 +262,7 @@ const cfg = {
     locks: '/web/locks',
     newLock: '/web/locks/new',
     requests: '/web/requests/:requestId?',
+    accessListNew: '/web/accesslists/new',
 
     downloadCenter: '/web/downloads',
     managedUpdates: '/web/managedupdates',
