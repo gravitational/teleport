@@ -16,45 +16,85 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import { createMemoryHistory } from 'history';
-import { MemoryRouter, Router } from 'react-router';
+import { MemoryRouter, Route, Switch } from 'react-router';
 
 import { render, screen, userEvent } from 'design/utils/testing';
 
-import { IntegrationList } from 'teleport/Integrations/IntegrationList';
+import {
+  IntegrationList,
+  type IntegrationLike,
+} from 'teleport/Integrations/IntegrationList';
 import {
   IntegrationKind,
   IntegrationStatusCode,
   type Plugin,
 } from 'teleport/services/integrations';
 
-test('integration list does not display action menu for aws-oidc, row click navigates', async () => {
-  const history = createMemoryHistory();
-  history.push = jest.fn();
-
+function renderList(row: IntegrationLike) {
   render(
-    <Router history={history}>
-      <IntegrationList
-        list={[
-          {
-            resourceType: 'integration',
-            name: 'aws-integration',
-            kind: IntegrationKind.AwsOidc,
-            statusCode: IntegrationStatusCode.Running,
-            spec: { roleArn: '', issuerS3Prefix: '', issuerS3Bucket: '' },
-          },
-        ]}
-      />
-    </Router>
+    <MemoryRouter initialEntries={['/integrations']}>
+      <Switch>
+        <Route path="/integrations">
+          <IntegrationList list={[row]} />
+        </Route>
+        <Route
+          path="*"
+          render={({ location }) => (
+            <span data-testid="current-path">{location.pathname}</span>
+          )}
+        />
+      </Switch>
+    </MemoryRouter>
   );
+}
+
+test('aws-oidc row opens its status dashboard without an action menu', async () => {
+  renderList({
+    resourceType: 'integration',
+    name: 'aws-integration',
+    kind: IntegrationKind.AwsOidc,
+    statusCode: IntegrationStatusCode.Running,
+  });
 
   expect(
     screen.queryByRole('button', { name: 'Options' })
   ).not.toBeInTheDocument();
   await userEvent.click(screen.getAllByRole('row')[1]);
-  expect(history.push).toHaveBeenCalledWith(
+  expect(screen.getByTestId('current-path')).toHaveTextContent(
     '/web/integrations/status/aws-oidc/aws-integration'
   );
+});
+
+test('terraform-managed azure-oidc row opens its overview without an action menu', async () => {
+  const row = {
+    resourceType: 'integration',
+    name: 'azure-integration',
+    kind: IntegrationKind.AzureOidc,
+    statusCode: IntegrationStatusCode.Running,
+    isManagedByTerraform: true,
+  } as const;
+  renderList(row);
+
+  expect(
+    screen.queryByRole('button', { name: 'Options' })
+  ).not.toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole('row')[1]);
+  expect(screen.getByTestId('current-path')).toHaveTextContent(
+    '/web/integrations/overview/azure-oidc/azure-integration'
+  );
+});
+
+test('azure-oidc row without terraform keeps its action menu and does not navigate', async () => {
+  renderList({
+    resourceType: 'integration',
+    name: 'azure-integration',
+    kind: IntegrationKind.AzureOidc,
+    statusCode: IntegrationStatusCode.Running,
+  });
+
+  expect(screen.getByRole('button', { name: 'Options' })).toBeInTheDocument();
+  await userEvent.click(screen.getAllByRole('row')[1]);
+  expect(screen.queryByTestId('current-path')).not.toBeInTheDocument();
 });
 
 test('integration list details prefer AWS IC status error message over details', () => {
