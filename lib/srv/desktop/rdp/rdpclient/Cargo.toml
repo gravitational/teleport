@@ -56,10 +56,13 @@ ironrdp-graphics.workspace = true
 ironrdp-session.workspace = true
 ironrdp-session.features = ["qoiz"]
 base64 = "0.22.1"
+rstest = "0.26"
+pretty_assertions = "1.4"
 
 [build-dependencies]
 cbindgen = "0.28.0"
 tempfile = "3.19.1"
+
 
 [features]
 fips = ["tokio-boring/fips", "boring/fips"]
