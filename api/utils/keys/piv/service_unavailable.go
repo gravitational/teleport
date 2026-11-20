@@ -50,3 +50,9 @@ func (s *unavailableYubiKeyPIVService) GetFullKeyRef(serialNumber uint32, slotKe
 }
 
 func (s *unavailableYubiKeyPIVService) SetPrompt(_ hardwarekey.Prompt) {}
+
+// IsPIVBuild returns whether the current build supports PIV.
+// Used to fail early.
+func IsPIVBuild() bool {
+	return false
+}

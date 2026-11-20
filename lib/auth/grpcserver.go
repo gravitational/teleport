@@ -6677,6 +6677,7 @@ func NewGRPCServer(cfg GRPCServerConfig) (*GRPCServer, error) {
 			UsingHSMOrKMS: cfg.AuthServer.keyStore.UsingHSMOrKMS(),
 			Cloud:         modules.GetModules().Features().Cloud,
 		},
+		OverridePIVCacheMaxTTL: cfg.AuthServer.UnstableFeatures().OverridePIVCacheTTL,
 	})
 	if err != nil {
 		return nil, trace.Wrap(err)

@@ -6461,7 +6461,7 @@ func (a *ServerWithRoles) SetAuthPreference(ctx context.Context, newAuthPref typ
 		return trace.Wrap(err)
 	}
 
-	if err := services.ValidateAuthPreference(newAuthPref); err != nil {
+	if err := services.ValidateAuthPreference(newAuthPref, a.authServer.maxPIVCacheTTL); err != nil {
 		return trace.Wrap(err)
 	}
 

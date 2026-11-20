@@ -100,7 +100,7 @@ func (s *MockHardwareKeyService) NewPrivateKey(ctx context.Context, config Priva
 	var priv crypto.Signer
 	switch config.Algorithm {
 	// Use ECDSA key by default.
-	case SignatureAlgorithmEC256, 0:
+	case SignatureAlgorithmEC256, SignatureAlgorithmUnspecified:
 		priv, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	case SignatureAlgorithmEd25519:
 		_, priv, err = ed25519.GenerateKey(rand.Reader)
@@ -161,6 +161,13 @@ func (s *MockHardwareKeyService) Sign(ctx context.Context, ref *PrivateKeyRef, k
 
 	if err := s.tryPrompt(ctx, ref.Policy, keyInfo); err != nil {
 		return nil, trace.Wrap(err)
+	}
+
+	// As of Go 1.27, [ecdsa.PrivateKey.Sign] rejects a zero opts.HashFunc().
+	// Real PIV hardware signs a raw pre-hashed digest without knowing the
+	// hash function, so mimic that with [ecdsa.SignASN1].
+	if ecdsaPriv, ok := priv.Signer.(*ecdsa.PrivateKey); ok && opts.HashFunc() == 0 {
+		return ecdsa.SignASN1(rand, ecdsaPriv, digest)
 	}
 
 	return priv.Sign(rand, digest, opts)

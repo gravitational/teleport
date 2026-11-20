@@ -1081,4 +1081,6 @@ const (
 	// entity_descriptor_url check preventing following redirects via HTTP originating from
 	// HTTPS route.
 	EnvVarUnstableDisableSAMLRedirectDowngradeCheck = "TELEPORT_UNSTABLE_DISABLE_SAML_REDIRECT_DOWNGRADE_CHECK"
+
+	EnvVarUnstableIncreasePIVCacheTTL = "TELEPORT_UNSTABLE_INCREASE_PIV_CACHE_TTL"
 )

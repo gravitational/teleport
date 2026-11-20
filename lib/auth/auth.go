@@ -757,6 +757,14 @@ func NewServer(cfg *InitConfig, opts ...ServerOption) (as *Server, err error) {
 		cfg.FakeRecoveryCodeHash = []byte(`$2a$10$c2.h4pF9AA25lbrWo6U0D.ZmnYpFDaNzN3weNNYNC3jAkYEX9kpzu`)
 	}
 
+	maxPIVCacheTTL := time.Hour
+	if cfg.UnstableFeatures.OverridePIVCacheTTL > 0 {
+		if cfg.UnstableFeatures.OverridePIVCacheTTL > constants.MaxPIVPINCacheTTL {
+			return nil, trace.BadParameter("OverridePIVCacheMaxTTL must be less than or equal to %v", constants.MaxPIVPINCacheTTL)
+		}
+		maxPIVCacheTTL = cfg.UnstableFeatures.OverridePIVCacheTTL
+	}
+
 	as = &Server{
 		bk:                           cfg.Backend,
 		clock:                        cfg.Clock,
@@ -788,6 +796,7 @@ func NewServer(cfg *InitConfig, opts ...ServerOption) (as *Server, err error) {
 		awsOrganizationsClientGetter: cfg.AWSOrganizationsClientGetter,
 		remoteClusterRefreshLimit:    cmp.Or(cfg.RemoteClusterRefreshLimit, defaultRemoteClusterRefreshLimit),
 		remoteClusterRefreshBuckets:  cmp.Or(cfg.RemoteClusterRefreshBuckets, defaultRemoteClusterRefreshBuckets),
+		maxPIVCacheTTL:               maxPIVCacheTTL,
 	}
 	as.inventory = inventory.NewController(as, services,
 		inventory.WithAuthServerID(cfg.HostUUID),
@@ -1655,6 +1664,8 @@ type Server struct {
 	// anonymizationKey is used to anonymize sensitive data in a consistent way for
 	// use in telemetry and logging without exposing the original values.
 	anonymizationKey []byte
+
+	maxPIVCacheTTL time.Duration
 }
 
 // SetSAMLService registers svc as the SAMLService that provides the SAML
@@ -1691,6 +1702,11 @@ func (a *Server) ScopedAccess() services.ScopedAccess {
 		ScopedAccessReader: a.ScopedAccessCache,
 		ScopedAccessWriter: a.scopedAccessBackend,
 	}
+}
+
+// UnstableFeatures returns the unstable features currently turned on in the auth.
+func (a *Server) UnstableFeatures() UnstableFeatures {
+	return a.unstableFeatures
 }
 
 // ScopedRoleReader returns a read-only scoped role client. This is here to satisfy interfaces
@@ -4518,7 +4534,7 @@ func (a *Server) WithUserLock(ctx context.Context, username string, authenticate
 // [proto.AuthServiceServer]. It is only meant to be called directly from within auth
 // initialization to seed the [types.AuthPreference] for brand new clusters.
 func (a *Server) CreateAuthPreference(ctx context.Context, p types.AuthPreference) (types.AuthPreference, error) {
-	if err := services.ValidateAuthPreference(p); err != nil {
+	if err := services.ValidateAuthPreference(p, constants.MaxPIVPINCacheTTL); err != nil {
 		return nil, trace.Wrap(err)
 	}
 
