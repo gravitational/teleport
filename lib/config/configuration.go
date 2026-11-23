@@ -30,6 +30,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"maps"
+	"math"
 	"net"
 	"net/url"
 	"os"
@@ -52,6 +53,7 @@ import (
 	"github.com/gravitational/teleport/api/client/webclient"
 	"github.com/gravitational/teleport/api/constants"
 	"github.com/gravitational/teleport/api/types"
+	apiutils "github.com/gravitational/teleport/api/utils"
 	"github.com/gravitational/teleport/lib"
 	"github.com/gravitational/teleport/lib/automaticupgrades"
 	"github.com/gravitational/teleport/lib/backend"
@@ -2776,6 +2778,41 @@ func Configure(clf *CommandLineFlags, cfg *servicecfg.Config, legacyAppFlags boo
 			return trace.Wrap(err, "invalid agent rollout period %q", rawPeriod)
 		}
 		cfg.Auth.AgentRolloutControllerSyncPeriod = period
+	}
+
+	if rawAutoMemlimit := os.Getenv("TELEPORT_UNSTABLE_AUTO_MEMLIMIT"); rawAutoMemlimit != "" {
+		if runtime.GOOS != constants.LinuxOS {
+			return trace.BadParameter("TELEPORT_UNSTABLE_AUTO_MEMLIMIT is only supported on Linux")
+		}
+		enabled, err := apiutils.ParseBool(rawAutoMemlimit)
+		if err != nil {
+			return trace.Wrap(err, "invalid TELEPORT_UNSTABLE_AUTO_MEMLIMIT %q", rawAutoMemlimit)
+		}
+		const (
+			// https://go.dev/doc/gc-guide#Suggested_uses
+			defaultAutoMemLimitRatio = 0.9
+			// https://github.com/gravitational/core/pull/2381#discussion_r4425053738
+			defaultAutoMemLimitRefreshInterval = 30 * time.Second
+		)
+		cfg.AutoMemLimit = servicecfg.AutoMemLimitConfig{
+			Enabled:         enabled,
+			Ratio:           defaultAutoMemLimitRatio,
+			RefreshInterval: defaultAutoMemLimitRefreshInterval,
+		}
+		if rawRatio := os.Getenv("TELEPORT_UNSTABLE_AUTO_MEMLIMIT_RATIO"); rawRatio != "" {
+			ratio, err := strconv.ParseFloat(rawRatio, 64)
+			if err != nil || math.IsNaN(ratio) || ratio <= 0 || ratio > 1 {
+				return trace.BadParameter("invalid TELEPORT_UNSTABLE_AUTO_MEMLIMIT_RATIO %q, must be in (0, 1]", rawRatio)
+			}
+			cfg.AutoMemLimit.Ratio = ratio
+		}
+		if rawInterval := os.Getenv("TELEPORT_UNSTABLE_AUTO_MEMLIMIT_INTERVAL"); rawInterval != "" {
+			interval, err := time.ParseDuration(rawInterval)
+			if err != nil {
+				return trace.Wrap(err, "invalid TELEPORT_UNSTABLE_AUTO_MEMLIMIT_INTERVAL %q", rawInterval)
+			}
+			cfg.AutoMemLimit.RefreshInterval = interval
+		}
 	}
 
 	return nil
