@@ -3,6 +3,7 @@ policy_module(teleport_ssh, 1.0.0)
 require {
     attribute can_change_process_identity;
     attribute can_change_process_role;
+    attribute userdomain;
 
     type bin_t;
     type config_home_t;
@@ -43,7 +44,7 @@ require {
     type var_run_t;
     type wtmp_t;
 
-    class capability { audit_control audit_write chown dac_read_search dac_override fowner fsetid net_admin net_bind_service setgid setuid sys_admin sys_resource };
+    class capability { audit_control audit_write chown dac_read_search dac_override fowner fsetid kill net_admin net_bind_service setgid setuid sys_admin sys_resource };
     class chr_file { append read write };
     class dbus { send_msg };
     class file { create getattr ioctl map open read remove_name setattr unlink write };
@@ -184,6 +185,19 @@ allow teleport_ssh_t http_port_t:tcp_socket name_connect;
 ##
 type_transition teleport_ssh_t teleport_ssh_exec_t:process teleport_ssh_t;
 allow teleport_ssh_t self:process { transition setexec setkeycreate setrlimit setsched };
+allow teleport_ssh_t self:capability kill;
+
+# Allow Teleport to send SIGKILL to child processes in the user domain,
+# as well as unconfined processes. This is needed to ensure that when a
+# user exits an SSH session, all child processes are killed properly
+# regardless of their SELinux context.
+#
+# Note that SELinux doesn't allow this to be scoped to child processes
+# only, so this allows Teleport to SIGKILL any process in a user or
+# unconfined domain. This does not allow Teleport to SIGKILL system
+# processes in other domains though.
+allow teleport_ssh_t userdomain:process sigkill;
+allow teleport_ssh_t unconfined_t:process sigkill;
 
 ##
 # handling SSH connections
@@ -194,7 +208,7 @@ term_setattr_all_ttys(teleport_ssh_t);
 term_relabelto_all_ptys(teleport_ssh_t);
 term_use_ptmx(teleport_ssh_t);
 
-allow teleport_ssh_t devpts_t:chr_file { rw_chr_file_perms setattr };
+allow teleport_ssh_t devpts_t:chr_file { rw_chr_file_perms setattr relabelfrom relabelto };
 allow teleport_ssh_t self:capability { chown dac_read_search dac_override fowner fsetid setgid setuid sys_resource };
 
 fs_search_cgroup_dirs(teleport_ssh_t);
@@ -231,7 +245,7 @@ allow teleport_ssh_t root_t:dir { add_name create mounton write };
 allow teleport_ssh_t self:capability sys_admin;
 # not available on RHEL 8
 optional_policy(`
-    require { 
+    require {
         class capability2 { bpf perfmon };
     };
     allow teleport_ssh_t self:capability2 { bpf perfmon };
