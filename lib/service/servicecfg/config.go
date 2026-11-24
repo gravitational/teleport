@@ -362,6 +362,11 @@ type ConfigTesting struct {
 	// does not reach out to the cloud provider's CA endpoints. See
 	// [github.com/gravitational/teleport/lib/srv/db.NewStaticCADownloader].
 	DatabaseCADownloader DatabaseCADownloader
+
+	// LoginShell overrides the login shell used by the SSH service for
+	// sessions, so tests don't depend on the shell configured for the user
+	// running them.
+	LoginShell string
 }
 
 // DatabaseCADownloader downloads CA certificates for cloud-hosted databases.
