@@ -31,12 +31,15 @@ import {
 
 const VIEW_IN_POLICY_EVENTS: EventCode[] = [
   eventCodes.ACCESS_GRAPH_PATH_CHANGED,
+  eventCodes.ACCESS_GRAPH_ALERT_CREATED,
 ];
 
 function getUrlForEvent<C extends EventCode>(event: RawEvents[C]) {
   switch (event.code) {
     case eventCodes.ACCESS_GRAPH_PATH_CHANGED:
       return cfg.getAccessGraphCrownJewelAccessPathUrl(event.change_id);
+    case eventCodes.ACCESS_GRAPH_ALERT_CREATED:
+      return cfg.getAccessGraphAlertUrl(event.alert_id);
   }
 
   // eslint-disable-next-line no-console

@@ -71,3 +71,32 @@ test('should render a link for access path changes', () => {
     `http://localhost${cfg.getAccessGraphCrownJewelAccessPathUrl(event.change_id)}`
   );
 });
+
+test('should render a link for alerts', () => {
+  const event: RawEvents['TAG002I'] = {
+    code: 'TAG002I',
+    event: 'access_graph.alert.created',
+    time: '2024-11-13T13:53:29.983Z',
+    uid: '1f6c3b2e-8d4a-4c5e-9f7b-2a1d0e3c4b5a',
+    user: '',
+    alert_id: '6f1c2a3e-9b7d-4e1a-8c2f-0d5e4b3a2c1f',
+    alert_kind: 'teleport_role_change',
+    title: 'Unusual role creation detected for account alice',
+    severity: 'high',
+    alert_source: 'teleport',
+    start_time: '2024-11-13T13:52:29Z',
+    end_time: '2024-11-13T13:54:29Z',
+    contributing_event_count: 1,
+  };
+
+  render(
+    <MemoryRouter>
+      <ViewInPolicyButton event={makeEvent(event)} />
+    </MemoryRouter>
+  );
+
+  expect(screen.getByRole('link')).toHaveProperty(
+    'href',
+    'http://localhost/web/accessgraph/alerts?selected=6f1c2a3e-9b7d-4e1a-8c2f-0d5e4b3a2c1f'
+  );
+});

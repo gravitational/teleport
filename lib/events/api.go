@@ -871,6 +871,9 @@ const (
 	AccessGraphAccessPathChangedEvent = "access_graph.access_path_changed"
 	// TODO(jakule): Remove once e is updated to the new name.
 	AccessGraphAccessPathChanged = AccessGraphAccessPathChangedEvent
+	// AccessGraphAlertCreatedEvent is emitted when Identity Activity Center
+	// raises a new alert.
+	AccessGraphAlertCreatedEvent = "access_graph.alert.created"
 
 	// DiscoveryConfigCreatedEvent is emitted when a discovery config is created.
 	DiscoveryConfigCreateEvent = "discovery_config.create"

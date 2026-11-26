@@ -190,6 +190,7 @@ const EventIconMap: Record<EventCode, any> = {
   [eventCodes.SPANNER_RPC]: Icons.Database,
   [eventCodes.SPANNER_RPC_DENIED]: Icons.Database,
   [eventCodes.ACCESS_GRAPH_PATH_CHANGED]: Icons.Info,
+  [eventCodes.ACCESS_GRAPH_ALERT_CREATED]: Icons.Warning,
   [eventCodes.DESKTOP_SESSION_STARTED]: Icons.Desktop,
   [eventCodes.DESKTOP_SESSION_STARTED_FAILED]: Icons.Desktop,
   [eventCodes.DESKTOP_SESSION_ENDED]: Icons.Desktop,

@@ -6049,6 +6049,7 @@ message OneOf {
     events.ClassifierEnabled ClassifierEnabled = 289;
     events.BeamCreated BeamCreated = 290;
     events.BillingAutoRenewOfferAccept BillingAutoRenewOfferAccept = 291;
+    events.AccessGraphAlertCreated AccessGraphAlertCreated = 292;
   }
 }
 
@@ -8491,6 +8492,74 @@ message AccessPathChanged {
 
   // AffectedResourceType is the type of the affected resource, ex: user, role, etc.
   string AffectedResourceType = 5 [(gogoproto.jsontag) = "affected_resource_type"];
+}
+
+// AccessGraphAlertCreated is emitted when Identity Activity Center raises a
+// new alert. JSON tags avoid user, addr.remote, name and sid, which access
+// graph reads as identity, location, target and session when it ingests this
+// event back from the audit log.
+message AccessGraphAlertCreated {
+  // Metadata is a common event metadata.
+  Metadata Metadata = 1 [
+    (gogoproto.nullable) = false,
+    (gogoproto.embed) = true,
+    (gogoproto.jsontag) = ""
+  ];
+
+  // AlertID is the alert's ID in access graph.
+  string AlertID = 2 [(gogoproto.jsontag) = "alert_id"];
+
+  // Kind is the alert kind, ex: teleport_role_change, aws_root_user_activity.
+  string Kind = 3 [(gogoproto.jsontag) = "alert_kind"];
+
+  // Title is a short human-readable summary of the alert.
+  string Title = 4 [(gogoproto.jsontag) = "title"];
+
+  // Description is the long-form explanation of the alert.
+  string Description = 5 [(gogoproto.jsontag) = "description,omitempty"];
+
+  // Severity is the alert severity: low, medium, high or critical.
+  string Severity = 6 [(gogoproto.jsontag) = "severity"];
+
+  // Source is the log source whose events triggered the alert, ex: teleport,
+  // aws, okta, github, kubernetes.
+  string Source = 7 [(gogoproto.jsontag) = "alert_source"];
+
+  // AffectedEntityName is the identifier of the resource or identity the alert
+  // concerns, ex: an IAM role ARN or a Teleport role name.
+  string AffectedEntityName = 8 [(gogoproto.jsontag) = "affected_entity_name,omitempty"];
+
+  // AffectedEntityType is the kind of the resource or identity the alert
+  // concerns, as reported by the source, ex: role, iam_user.
+  string AffectedEntityType = 9 [(gogoproto.jsontag) = "affected_entity_type,omitempty"];
+
+  // AffectedEntityResource is the human-readable name of the resource or
+  // identity the alert concerns, ex: a host name.
+  string AffectedEntityResource = 15 [(gogoproto.jsontag) = "affected_entity_resource,omitempty"];
+
+  // StartTime is the time of the earliest contributing event.
+  google.protobuf.Timestamp StartTime = 10 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false,
+    (gogoproto.jsontag) = "start_time"
+  ];
+
+  // EndTime is the time of the latest contributing event.
+  google.protobuf.Timestamp EndTime = 11 [
+    (gogoproto.stdtime) = true,
+    (gogoproto.nullable) = false,
+    (gogoproto.jsontag) = "end_time"
+  ];
+
+  // AlertSessionID is set when the alert is scoped to one recorded session.
+  string AlertSessionID = 12 [(gogoproto.jsontag) = "alert_session_id,omitempty"];
+
+  // AlertSessionType is the Teleport session type of AlertSessionID, ex: ssh,
+  // k8s, db, desktop.
+  string AlertSessionType = 13 [(gogoproto.jsontag) = "alert_session_type,omitempty"];
+
+  // ContributingEventCount is the number of log events behind the alert.
+  uint32 ContributingEventCount = 14 [(gogoproto.jsontag) = "contributing_event_count"];
 }
 
 // SpannerRPC is an event emitted when a Spanner client calls a Spanner RPC.

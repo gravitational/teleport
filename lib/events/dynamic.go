@@ -417,6 +417,8 @@ func FromEventFields(fields EventFields) (events.AuditEvent, error) {
 		e = &events.OktaAccessListSync{}
 	case AccessGraphAccessPathChangedEvent:
 		e = &events.AccessPathChanged{}
+	case AccessGraphAlertCreatedEvent:
+		e = &events.AccessGraphAlertCreated{}
 	case AccessListCreateEvent:
 		e = &events.AccessListCreate{}
 	case AccessListUpdateEvent:

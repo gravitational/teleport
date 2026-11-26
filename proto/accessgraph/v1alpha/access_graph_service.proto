@@ -321,6 +321,9 @@ message AuditEvent {
   oneof event {
     // access_path_changed is an event that should be logged when the access path changes.
     AccessPathChanged access_path_changed = 1;
+
+    // alert_created is an event that should be logged when an alert is created.
+    AlertCreated alert_created = 2;
   }
 }
 

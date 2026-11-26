@@ -20,6 +20,7 @@ syntax = "proto3";
 
 package accessgraph.v1alpha;
 
+import "google/protobuf/timestamp.proto";
 import "teleport/header/v1/metadata.proto";
 
 option go_package = "github.com/gravitational/teleport/gen/proto/go/accessgraph/v1alpha;accessgraphv1alpha";
@@ -40,4 +41,44 @@ message AccessPathChanged {
 
   // affected_resource_kind is the kind of the affected resource, ex: user, role, etc.
   string affected_resource_kind = 5;
+}
+
+// AlertAffectedEntity identifies the resource or identity an alert concerns.
+message AlertAffectedEntity {
+  // name is the target's identifier, ex: an IAM role ARN or a Teleport role name.
+  string name = 1;
+  // type is the target's kind as reported by the source, ex: role, iam_user.
+  string type = 2;
+  // resource is the target's human-readable name, ex: a host name or a
+  // Kubernetes namespace/name. It is empty if the source has none.
+  string resource = 3;
+}
+
+// AlertCreated is emitted when Identity Activity Center raises a new alert.
+message AlertCreated {
+  // alert_id is the alert's ID in access graph, usable to deep-link to it.
+  string alert_id = 1;
+  // kind is the alert kind, ex: teleport_role_change, aws_root_user_activity.
+  string kind = 2;
+  // title is a short human-readable summary of the alert.
+  string title = 3;
+  // description is the long-form explanation of the alert.
+  string description = 4;
+  // severity is the alert severity: low, medium, high or critical.
+  string severity = 5;
+  // source is the log source whose events triggered the alert, ex: teleport,
+  // aws, okta, github, kubernetes.
+  string source = 6;
+  // affected_entity is the resource or identity the alert concerns.
+  AlertAffectedEntity affected_entity = 7;
+  // start_time is the time of the earliest contributing event.
+  google.protobuf.Timestamp start_time = 8;
+  // end_time is the time of the latest contributing event.
+  google.protobuf.Timestamp end_time = 9;
+  // session_id is set when the alert is scoped to one recorded session.
+  string session_id = 10;
+  // session_type is the Teleport session type, ex: ssh, k8s, db, desktop.
+  string session_type = 11;
+  // contributing_event_count is the number of log events behind the alert.
+  uint32 contributing_event_count = 12;
 }
