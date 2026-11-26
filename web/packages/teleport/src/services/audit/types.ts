@@ -290,6 +290,7 @@ export const eventCodes = {
   CLUSTER_NETWORKING_CONFIG_UPDATE: 'TCNET002I',
   SESSION_RECORDING_CONFIG_UPDATE: 'TCREC003I',
   ACCESS_GRAPH_PATH_CHANGED: 'TAG001I',
+  ACCESS_GRAPH_ALERT_CREATED: 'TAG002I',
   SPANNER_RPC: 'TSPN001I',
   SPANNER_RPC_DENIED: 'TSPN001W',
   DISCOVERY_CONFIG_CREATE: 'DC001I',
@@ -1908,6 +1909,25 @@ export type RawEvents = {
       affected_resource_name: string;
       affected_resource_source: string;
       affected_resource_kind: string;
+    }
+  >;
+  [eventCodes.ACCESS_GRAPH_ALERT_CREATED]: RawEvent<
+    typeof eventCodes.ACCESS_GRAPH_ALERT_CREATED,
+    {
+      alert_id: string;
+      alert_kind: string;
+      title: string;
+      description?: string;
+      severity: string;
+      alert_source: string;
+      affected_entity_name?: string;
+      affected_entity_type?: string;
+      affected_entity_resource?: string;
+      start_time: string;
+      end_time: string;
+      alert_session_id?: string;
+      alert_session_type?: string;
+      contributing_event_count: number;
     }
   >;
   [eventCodes.SPANNER_RPC]: RawSpannerRPCEvent<typeof eventCodes.SPANNER_RPC>;

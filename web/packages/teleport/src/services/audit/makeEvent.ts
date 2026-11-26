@@ -1986,7 +1986,7 @@ export const formatters: Formatters = {
       `User [${user}] updated the cluster session recording configuration`,
   },
   [eventCodes.ACCESS_GRAPH_PATH_CHANGED]: {
-    type: 'access_graph.path.changed',
+    type: 'access_graph.access_path_changed',
     desc: 'Access Path Changed',
     format: ({
       affected_resource_kind,
@@ -1994,6 +1994,12 @@ export const formatters: Formatters = {
       affected_resource_source,
     }) =>
       `Access path for ${affected_resource_kind || 'Node'} [${affected_resource_name}/${affected_resource_source}] changed`,
+  },
+  [eventCodes.ACCESS_GRAPH_ALERT_CREATED]: {
+    type: 'access_graph.alert.created',
+    desc: 'Identity Activity Alert Created',
+    format: ({ severity, alert_source, title }) =>
+      `New ${severity} severity alert from ${alert_source}: ${title}`,
   },
   [eventCodes.SPANNER_RPC]: {
     type: 'db.session.spanner.rpc',

@@ -285,6 +285,7 @@ const cfg = {
     // which is in OSS.
     accessGraph: {
       crownJewelAccessPath: '/web/accessgraph/crownjewels/access/:id',
+      alerts: '/web/accessgraph/alerts',
     },
 
     /** samlIdpSso is an exact path of the service provider initiated SAML SSO endpoint. */
@@ -2022,6 +2023,11 @@ const cfg = {
 
   getAccessGraphCrownJewelAccessPathUrl(id: string) {
     return generatePath(cfg.routes.accessGraph.crownJewelAccessPath, { id });
+  },
+
+  getAccessGraphAlertUrl(id: string) {
+    const search = new URLSearchParams({ selected: id });
+    return `${cfg.routes.accessGraph.alerts}?${search.toString()}`;
   },
 
   init(backendConfig = {}) {

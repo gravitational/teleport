@@ -665,6 +665,8 @@ const (
 
 	// AccessGraphAccessPathChangedCode is the access graph access path changed event code.
 	AccessGraphAccessPathChangedCode = "TAG001I"
+	// AccessGraphAlertCreatedCode is the access graph alert created event code.
+	AccessGraphAlertCreatedCode = "TAG002I"
 
 	// DiscoveryConfigCreateCode is the discovery config created event code.
 	DiscoveryConfigCreateCode = "DC001I"

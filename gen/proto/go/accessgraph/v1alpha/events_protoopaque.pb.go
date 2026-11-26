@@ -29,6 +29,7 @@ import (
 	v1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/header/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	unsafe "unsafe"
 )
@@ -170,30 +171,404 @@ func (b0 AccessPathChanged_builder) Build() *AccessPathChanged {
 	return m0
 }
 
+// AlertAffectedEntity identifies the resource or identity an alert concerns.
+type AlertAffectedEntity struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Name     string                 `protobuf:"bytes,1,opt,name=name,proto3"`
+	xxx_hidden_Type     string                 `protobuf:"bytes,2,opt,name=type,proto3"`
+	xxx_hidden_Resource string                 `protobuf:"bytes,3,opt,name=resource,proto3"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *AlertAffectedEntity) Reset() {
+	*x = AlertAffectedEntity{}
+	mi := &file_accessgraph_v1alpha_events_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AlertAffectedEntity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AlertAffectedEntity) ProtoMessage() {}
+
+func (x *AlertAffectedEntity) ProtoReflect() protoreflect.Message {
+	mi := &file_accessgraph_v1alpha_events_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AlertAffectedEntity) GetName() string {
+	if x != nil {
+		return x.xxx_hidden_Name
+	}
+	return ""
+}
+
+func (x *AlertAffectedEntity) GetType() string {
+	if x != nil {
+		return x.xxx_hidden_Type
+	}
+	return ""
+}
+
+func (x *AlertAffectedEntity) GetResource() string {
+	if x != nil {
+		return x.xxx_hidden_Resource
+	}
+	return ""
+}
+
+func (x *AlertAffectedEntity) SetName(v string) {
+	x.xxx_hidden_Name = v
+}
+
+func (x *AlertAffectedEntity) SetType(v string) {
+	x.xxx_hidden_Type = v
+}
+
+func (x *AlertAffectedEntity) SetResource(v string) {
+	x.xxx_hidden_Resource = v
+}
+
+type AlertAffectedEntity_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// name is the target's identifier, ex: an IAM role ARN or a Teleport role name.
+	Name string
+	// type is the target's kind as reported by the source, ex: role, iam_user.
+	Type string
+	// resource is the target's human-readable name, ex: a host name or a
+	// Kubernetes namespace/name. It is empty if the source has none.
+	Resource string
+}
+
+func (b0 AlertAffectedEntity_builder) Build() *AlertAffectedEntity {
+	m0 := &AlertAffectedEntity{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Name = b.Name
+	x.xxx_hidden_Type = b.Type
+	x.xxx_hidden_Resource = b.Resource
+	return m0
+}
+
+// AlertCreated is emitted when Identity Activity Center raises a new alert.
+type AlertCreated struct {
+	state                             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_AlertId                string                 `protobuf:"bytes,1,opt,name=alert_id,json=alertId,proto3"`
+	xxx_hidden_Kind                   string                 `protobuf:"bytes,2,opt,name=kind,proto3"`
+	xxx_hidden_Title                  string                 `protobuf:"bytes,3,opt,name=title,proto3"`
+	xxx_hidden_Description            string                 `protobuf:"bytes,4,opt,name=description,proto3"`
+	xxx_hidden_Severity               string                 `protobuf:"bytes,5,opt,name=severity,proto3"`
+	xxx_hidden_Source                 string                 `protobuf:"bytes,6,opt,name=source,proto3"`
+	xxx_hidden_AffectedEntity         *AlertAffectedEntity   `protobuf:"bytes,7,opt,name=affected_entity,json=affectedEntity,proto3"`
+	xxx_hidden_StartTime              *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=start_time,json=startTime,proto3"`
+	xxx_hidden_EndTime                *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=end_time,json=endTime,proto3"`
+	xxx_hidden_SessionId              string                 `protobuf:"bytes,10,opt,name=session_id,json=sessionId,proto3"`
+	xxx_hidden_SessionType            string                 `protobuf:"bytes,11,opt,name=session_type,json=sessionType,proto3"`
+	xxx_hidden_ContributingEventCount uint32                 `protobuf:"varint,12,opt,name=contributing_event_count,json=contributingEventCount,proto3"`
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
+}
+
+func (x *AlertCreated) Reset() {
+	*x = AlertCreated{}
+	mi := &file_accessgraph_v1alpha_events_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AlertCreated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AlertCreated) ProtoMessage() {}
+
+func (x *AlertCreated) ProtoReflect() protoreflect.Message {
+	mi := &file_accessgraph_v1alpha_events_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AlertCreated) GetAlertId() string {
+	if x != nil {
+		return x.xxx_hidden_AlertId
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetKind() string {
+	if x != nil {
+		return x.xxx_hidden_Kind
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetTitle() string {
+	if x != nil {
+		return x.xxx_hidden_Title
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetDescription() string {
+	if x != nil {
+		return x.xxx_hidden_Description
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetSeverity() string {
+	if x != nil {
+		return x.xxx_hidden_Severity
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetSource() string {
+	if x != nil {
+		return x.xxx_hidden_Source
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetAffectedEntity() *AlertAffectedEntity {
+	if x != nil {
+		return x.xxx_hidden_AffectedEntity
+	}
+	return nil
+}
+
+func (x *AlertCreated) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_StartTime
+	}
+	return nil
+}
+
+func (x *AlertCreated) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.xxx_hidden_EndTime
+	}
+	return nil
+}
+
+func (x *AlertCreated) GetSessionId() string {
+	if x != nil {
+		return x.xxx_hidden_SessionId
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetSessionType() string {
+	if x != nil {
+		return x.xxx_hidden_SessionType
+	}
+	return ""
+}
+
+func (x *AlertCreated) GetContributingEventCount() uint32 {
+	if x != nil {
+		return x.xxx_hidden_ContributingEventCount
+	}
+	return 0
+}
+
+func (x *AlertCreated) SetAlertId(v string) {
+	x.xxx_hidden_AlertId = v
+}
+
+func (x *AlertCreated) SetKind(v string) {
+	x.xxx_hidden_Kind = v
+}
+
+func (x *AlertCreated) SetTitle(v string) {
+	x.xxx_hidden_Title = v
+}
+
+func (x *AlertCreated) SetDescription(v string) {
+	x.xxx_hidden_Description = v
+}
+
+func (x *AlertCreated) SetSeverity(v string) {
+	x.xxx_hidden_Severity = v
+}
+
+func (x *AlertCreated) SetSource(v string) {
+	x.xxx_hidden_Source = v
+}
+
+func (x *AlertCreated) SetAffectedEntity(v *AlertAffectedEntity) {
+	x.xxx_hidden_AffectedEntity = v
+}
+
+func (x *AlertCreated) SetStartTime(v *timestamppb.Timestamp) {
+	x.xxx_hidden_StartTime = v
+}
+
+func (x *AlertCreated) SetEndTime(v *timestamppb.Timestamp) {
+	x.xxx_hidden_EndTime = v
+}
+
+func (x *AlertCreated) SetSessionId(v string) {
+	x.xxx_hidden_SessionId = v
+}
+
+func (x *AlertCreated) SetSessionType(v string) {
+	x.xxx_hidden_SessionType = v
+}
+
+func (x *AlertCreated) SetContributingEventCount(v uint32) {
+	x.xxx_hidden_ContributingEventCount = v
+}
+
+func (x *AlertCreated) HasAffectedEntity() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_AffectedEntity != nil
+}
+
+func (x *AlertCreated) HasStartTime() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_StartTime != nil
+}
+
+func (x *AlertCreated) HasEndTime() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_EndTime != nil
+}
+
+func (x *AlertCreated) ClearAffectedEntity() {
+	x.xxx_hidden_AffectedEntity = nil
+}
+
+func (x *AlertCreated) ClearStartTime() {
+	x.xxx_hidden_StartTime = nil
+}
+
+func (x *AlertCreated) ClearEndTime() {
+	x.xxx_hidden_EndTime = nil
+}
+
+type AlertCreated_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// alert_id is the alert's ID in access graph, usable to deep-link to it.
+	AlertId string
+	// kind is the alert kind, ex: teleport_role_change, aws_root_user_activity.
+	Kind string
+	// title is a short human-readable summary of the alert.
+	Title string
+	// description is the long-form explanation of the alert.
+	Description string
+	// severity is the alert severity: low, medium, high or critical.
+	Severity string
+	// source is the log source whose events triggered the alert, ex: teleport,
+	// aws, okta, github, kubernetes.
+	Source string
+	// affected_entity is the resource or identity the alert concerns.
+	AffectedEntity *AlertAffectedEntity
+	// start_time is the time of the earliest contributing event.
+	StartTime *timestamppb.Timestamp
+	// end_time is the time of the latest contributing event.
+	EndTime *timestamppb.Timestamp
+	// session_id is set when the alert is scoped to one recorded session.
+	SessionId string
+	// session_type is the Teleport session type, ex: ssh, k8s, db, desktop.
+	SessionType string
+	// contributing_event_count is the number of log events behind the alert.
+	ContributingEventCount uint32
+}
+
+func (b0 AlertCreated_builder) Build() *AlertCreated {
+	m0 := &AlertCreated{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_AlertId = b.AlertId
+	x.xxx_hidden_Kind = b.Kind
+	x.xxx_hidden_Title = b.Title
+	x.xxx_hidden_Description = b.Description
+	x.xxx_hidden_Severity = b.Severity
+	x.xxx_hidden_Source = b.Source
+	x.xxx_hidden_AffectedEntity = b.AffectedEntity
+	x.xxx_hidden_StartTime = b.StartTime
+	x.xxx_hidden_EndTime = b.EndTime
+	x.xxx_hidden_SessionId = b.SessionId
+	x.xxx_hidden_SessionType = b.SessionType
+	x.xxx_hidden_ContributingEventCount = b.ContributingEventCount
+	return m0
+}
+
 var File_accessgraph_v1alpha_events_proto protoreflect.FileDescriptor
 
 const file_accessgraph_v1alpha_events_proto_rawDesc = "" +
 	"\n" +
-	" accessgraph/v1alpha/events.proto\x12\x13accessgraph.v1alpha\x1a!teleport/header/v1/metadata.proto\"\x90\x02\n" +
+	" accessgraph/v1alpha/events.proto\x12\x13accessgraph.v1alpha\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!teleport/header/v1/metadata.proto\"\x90\x02\n" +
 	"\x11AccessPathChanged\x128\n" +
 	"\bmetadata\x18\x01 \x01(\v2\x1c.teleport.header.v1.MetadataR\bmetadata\x12\x1b\n" +
 	"\tchange_id\x18\x02 \x01(\tR\bchangeId\x124\n" +
 	"\x16affected_resource_name\x18\x03 \x01(\tR\x14affectedResourceName\x128\n" +
 	"\x18affected_resource_source\x18\x04 \x01(\tR\x16affectedResourceSource\x124\n" +
-	"\x16affected_resource_kind\x18\x05 \x01(\tR\x14affectedResourceKindBWZUgithub.com/gravitational/teleport/gen/proto/go/accessgraph/v1alpha;accessgraphv1alphab\x06proto3"
+	"\x16affected_resource_kind\x18\x05 \x01(\tR\x14affectedResourceKind\"Y\n" +
+	"\x13AlertAffectedEntity\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1a\n" +
+	"\bresource\x18\x03 \x01(\tR\bresource\"\xea\x03\n" +
+	"\fAlertCreated\x12\x19\n" +
+	"\balert_id\x18\x01 \x01(\tR\aalertId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1a\n" +
+	"\bseverity\x18\x05 \x01(\tR\bseverity\x12\x16\n" +
+	"\x06source\x18\x06 \x01(\tR\x06source\x12Q\n" +
+	"\x0faffected_entity\x18\a \x01(\v2(.accessgraph.v1alpha.AlertAffectedEntityR\x0eaffectedEntity\x129\n" +
+	"\n" +
+	"start_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tstartTime\x125\n" +
+	"\bend_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\aendTime\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\n" +
+	" \x01(\tR\tsessionId\x12!\n" +
+	"\fsession_type\x18\v \x01(\tR\vsessionType\x128\n" +
+	"\x18contributing_event_count\x18\f \x01(\rR\x16contributingEventCountBWZUgithub.com/gravitational/teleport/gen/proto/go/accessgraph/v1alpha;accessgraphv1alphab\x06proto3"
 
-var file_accessgraph_v1alpha_events_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_accessgraph_v1alpha_events_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_accessgraph_v1alpha_events_proto_goTypes = []any{
-	(*AccessPathChanged)(nil), // 0: accessgraph.v1alpha.AccessPathChanged
-	(*v1.Metadata)(nil),       // 1: teleport.header.v1.Metadata
+	(*AccessPathChanged)(nil),     // 0: accessgraph.v1alpha.AccessPathChanged
+	(*AlertAffectedEntity)(nil),   // 1: accessgraph.v1alpha.AlertAffectedEntity
+	(*AlertCreated)(nil),          // 2: accessgraph.v1alpha.AlertCreated
+	(*v1.Metadata)(nil),           // 3: teleport.header.v1.Metadata
+	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
 }
 var file_accessgraph_v1alpha_events_proto_depIdxs = []int32{
-	1, // 0: accessgraph.v1alpha.AccessPathChanged.metadata:type_name -> teleport.header.v1.Metadata
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3, // 0: accessgraph.v1alpha.AccessPathChanged.metadata:type_name -> teleport.header.v1.Metadata
+	1, // 1: accessgraph.v1alpha.AlertCreated.affected_entity:type_name -> accessgraph.v1alpha.AlertAffectedEntity
+	4, // 2: accessgraph.v1alpha.AlertCreated.start_time:type_name -> google.protobuf.Timestamp
+	4, // 3: accessgraph.v1alpha.AlertCreated.end_time:type_name -> google.protobuf.Timestamp
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_accessgraph_v1alpha_events_proto_init() }
@@ -207,7 +582,7 @@ func file_accessgraph_v1alpha_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_accessgraph_v1alpha_events_proto_rawDesc), len(file_accessgraph_v1alpha_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

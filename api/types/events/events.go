@@ -1907,6 +1907,25 @@ func (m *AccessPathChanged) TrimToMaxSize(maxSize int) AuditEvent {
 	return m
 }
 
+// TrimToMaxSize implements AuditEvent.
+func (m *AccessGraphAlertCreated) TrimToMaxSize(maxSize int) AuditEvent {
+	return trimEventToMaxSize(m, maxSize, func(m, out *AccessGraphAlertCreated) fieldTrimmer {
+		return fieldTrimmers{
+			newStrTrimmer(m.AlertID, &out.AlertID),
+			newStrTrimmer(m.Kind, &out.Kind),
+			newStrTrimmer(m.Title, &out.Title),
+			newStrTrimmer(m.Description, &out.Description),
+			newStrTrimmer(m.Severity, &out.Severity),
+			newStrTrimmer(m.Source, &out.Source),
+			newStrTrimmer(m.AffectedEntityName, &out.AffectedEntityName),
+			newStrTrimmer(m.AffectedEntityType, &out.AffectedEntityType),
+			newStrTrimmer(m.AffectedEntityResource, &out.AffectedEntityResource),
+			newStrTrimmer(m.AlertSessionID, &out.AlertSessionID),
+			newStrTrimmer(m.AlertSessionType, &out.AlertSessionType),
+		}
+	})
+}
+
 func (m *AccessListCreate) TrimToMaxSize(maxSize int) AuditEvent {
 	size := m.Size()
 	if size <= maxSize {
