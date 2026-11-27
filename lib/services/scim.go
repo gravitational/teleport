@@ -27,6 +27,7 @@ import (
 // SCIM is an internal abstraction for the SCIM provisioning service, allowing clients
 // running over GRPC and local clients to interact with the service in the same way.
 type SCIM interface {
+	Authenticate(context.Context, *scimpb.AuthenticateRequest) (*scimpb.AuthenticateResponse, error)
 	ListSCIMResources(context.Context, *scimpb.ListSCIMResourcesRequest) (*scimpb.ResourceList, error)
 	GetSCIMResource(context.Context, *scimpb.GetSCIMResourceRequest) (*scimpb.Resource, error)
 	UpdateSCIMResource(context.Context, *scimpb.UpdateSCIMResourceRequest) (*scimpb.Resource, error)

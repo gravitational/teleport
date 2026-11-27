@@ -27,12 +27,12 @@ import "time"
 type RateLimitExceededError struct {
 	// Delay is how long to wait before retrying.
 	Delay time.Duration
-	// cause is the underlying trace.LimitExceededError, kept for Unwrap.
-	err error
+	// Err is the underlying trace.LimitExceededError, kept for Unwrap.
+	Err error
 }
 
 // Error returns the error message of the underlying error.
-func (e *RateLimitExceededError) Error() string { return e.err.Error() }
+func (e *RateLimitExceededError) Error() string { return e.Err.Error() }
 
 // Unwrap returns the underlying error, allowing errors.Is and errors.As to work.
-func (e *RateLimitExceededError) Unwrap() error { return e.err }
+func (e *RateLimitExceededError) Unwrap() error { return e.Err }

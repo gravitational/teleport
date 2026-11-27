@@ -5682,29 +5682,31 @@ func withLimiterHandlerFunc(fn httplib.HandlerFunc, limiter *limiter.RateLimiter
 //
 // Use this limiter for endpoints where authentication happens downstream (e.g., SCIM
 // endpoints where auth is handled by the auth server, not in the proxy).
-func (h *Handler) WithAccessDeniedLimiter(fn httplib.HandlerFunc) httprouter.Handle {
+func (h *Handler) WithAccessDeniedLimiter(fn httplib.HandlerFunc) httplib.HandlerFunc {
 	return h.conditionalLimiterFunc(fn, h.limiter, trace.IsAccessDenied)
 }
 
-func (h *Handler) conditionalLimiterFunc(fn httplib.HandlerFunc, limiter *limiter.RateLimiter, shouldLimit func(error) bool) httprouter.Handle {
-	return makeHandler(func(w http.ResponseWriter, r *http.Request, p httprouter.Params) (any, error) {
+var errRateLimited error = &limiter.RateLimitExceededError{Err: trace.LimitExceeded("rate limit exceeded")}
+
+func (h *Handler) conditionalLimiterFunc(fn httplib.HandlerFunc, rateLimiter *limiter.RateLimiter, shouldLimit func(error) bool) httplib.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request, p httprouter.Params) (any, error) {
 		remoteAddr, err := getRemoteAddressFromRequest(r)
 		if err != nil {
 			return nil, trace.Wrap(err)
 		}
-		if limiter.IsRateLimited(remoteAddr) {
-			return nil, trace.LimitExceeded("rate limit exceeded")
+		if rateLimiter.IsRateLimited(remoteAddr) {
+			return nil, trace.Wrap(errRateLimited)
 		}
 		result, err := fn(w, r, p)
 		if err != nil {
 			if shouldLimit(err) {
-				if err := limiter.RegisterRequest(remoteAddr); err != nil {
+				if err := rateLimiter.RegisterRequest(remoteAddr); err != nil {
 					return nil, trace.Wrap(err)
 				}
 			}
 		}
 		return result, err
-	})
+	}
 }
 
 // WithLimiter adds IP-based rate limiting to fn.

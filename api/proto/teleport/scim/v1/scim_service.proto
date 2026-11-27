@@ -24,6 +24,10 @@ option go_package = "github.com/gravitational/teleport/api/gen/proto/go/teleport
 
 // SCIMService implements a SCIM gateway for external IDPs for user provisioning
 service SCIMService {
+  // Authenticate performs a preliminary check that a request is valid, without
+  // committing to send the whole request through to the SCIM service.
+  rpc Authenticate(AuthenticateRequest) returns (AuthenticateResponse);
+
   // List fetches all (or a subset of all) resources resources of a given type
   rpc ListSCIMResources(ListSCIMResourcesRequest) returns (ResourceList);
 
@@ -47,6 +51,16 @@ service SCIMService {
   // See https://datatracker.ietf.org/doc/html/rfc7644#section-3.5.2
   rpc PatchSCIMResource(PatchSCIMResourceRequest) returns (Resource);
 }
+
+// AuthenticateRequest authenticates a request to the SCIM service, returning an error if the request is invalid
+message AuthenticateRequest {
+  // Target describes the set of requested by the client, by integration and
+  // resource type.
+  RequestTarget target = 1;
+}
+
+// AuthenticateResponse describes the response to an Authenticate request.
+message AuthenticateResponse {}
 
 // ListSCIMResourcesRequest represents a request to fetch multiple resources
 message ListSCIMResourcesRequest {

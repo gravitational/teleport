@@ -34,6 +34,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	SCIMService_Authenticate_FullMethodName       = "/teleport.scim.v1.SCIMService/Authenticate"
 	SCIMService_ListSCIMResources_FullMethodName  = "/teleport.scim.v1.SCIMService/ListSCIMResources"
 	SCIMService_GetSCIMResource_FullMethodName    = "/teleport.scim.v1.SCIMService/GetSCIMResource"
 	SCIMService_CreateSCIMResource_FullMethodName = "/teleport.scim.v1.SCIMService/CreateSCIMResource"
@@ -48,6 +49,9 @@ const (
 //
 // SCIMService implements a SCIM gateway for external IDPs for user provisioning
 type SCIMServiceClient interface {
+	// Authenticate performs a preliminary check that a request is valid, without
+	// committing to send the whole request through to the SCIM service.
+	Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error)
 	// List fetches all (or a subset of all) resources resources of a given type
 	ListSCIMResources(ctx context.Context, in *ListSCIMResourcesRequest, opts ...grpc.CallOption) (*ResourceList, error)
 	// GetSCIMResource fetches a single SCIM resource from the server by name
@@ -73,6 +77,16 @@ type sCIMServiceClient struct {
 
 func NewSCIMServiceClient(cc grpc.ClientConnInterface) SCIMServiceClient {
 	return &sCIMServiceClient{cc}
+}
+
+func (c *sCIMServiceClient) Authenticate(ctx context.Context, in *AuthenticateRequest, opts ...grpc.CallOption) (*AuthenticateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AuthenticateResponse)
+	err := c.cc.Invoke(ctx, SCIMService_Authenticate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *sCIMServiceClient) ListSCIMResources(ctx context.Context, in *ListSCIMResourcesRequest, opts ...grpc.CallOption) (*ResourceList, error) {
@@ -141,6 +155,9 @@ func (c *sCIMServiceClient) PatchSCIMResource(ctx context.Context, in *PatchSCIM
 //
 // SCIMService implements a SCIM gateway for external IDPs for user provisioning
 type SCIMServiceServer interface {
+	// Authenticate performs a preliminary check that a request is valid, without
+	// committing to send the whole request through to the SCIM service.
+	Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error)
 	// List fetches all (or a subset of all) resources resources of a given type
 	ListSCIMResources(context.Context, *ListSCIMResourcesRequest) (*ResourceList, error)
 	// GetSCIMResource fetches a single SCIM resource from the server by name
@@ -168,6 +185,9 @@ type SCIMServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedSCIMServiceServer struct{}
 
+func (UnimplementedSCIMServiceServer) Authenticate(context.Context, *AuthenticateRequest) (*AuthenticateResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Authenticate not implemented")
+}
 func (UnimplementedSCIMServiceServer) ListSCIMResources(context.Context, *ListSCIMResourcesRequest) (*ResourceList, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListSCIMResources not implemented")
 }
@@ -205,6 +225,24 @@ func RegisterSCIMServiceServer(s grpc.ServiceRegistrar, srv SCIMServiceServer) {
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&SCIMService_ServiceDesc, srv)
+}
+
+func _SCIMService_Authenticate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AuthenticateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SCIMServiceServer).Authenticate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SCIMService_Authenticate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SCIMServiceServer).Authenticate(ctx, req.(*AuthenticateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _SCIMService_ListSCIMResources_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -322,6 +360,10 @@ var SCIMService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "teleport.scim.v1.SCIMService",
 	HandlerType: (*SCIMServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "Authenticate",
+			Handler:    _SCIMService_Authenticate_Handler,
+		},
 		{
 			MethodName: "ListSCIMResources",
 			Handler:    _SCIMService_ListSCIMResources_Handler,
