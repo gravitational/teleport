@@ -5537,9 +5537,6 @@ func (process *TeleportProcess) initProxyEndpoint(conn *Connector) error {
 	if err != nil {
 		return trace.Wrap(err)
 	}
-	if sniRouteApps, _ := apiutils.ParseBool(os.Getenv(appcommon.AppForwardedIdentityEnvVar)); sniRouteApps {
-		logger.WarnContext(process.ExitContext(), "TELEPORT_UNSTABLE_APP_FORWARDED_IDENTITY is set. The Proxy takes App connections whose certificate does not include a RouteToApp. This is not ready for production use.")
-	}
 	alpnRouter, reverseTunnelALPNRouter, appHandlers := setupALPNRouter(listeners, serverTLSConfig, cfg, conn.ClusterName())
 	alpnAddr := ""
 	if listeners.alpn != nil {
@@ -7514,11 +7511,6 @@ func (process *TeleportProcess) initApps() {
 			}
 		}
 
-		acceptForwardedIdentity, _ := apiutils.ParseBool(os.Getenv(appcommon.AppForwardedIdentityEnvVar))
-		if acceptForwardedIdentity {
-			logger.WarnContext(process.ExitContext(), "TELEPORT_UNSTABLE_APP_FORWARDED_IDENTITY is set. The Application Service accepts client identities forwarded by the Proxy. This is not ready for production use.")
-		}
-
 		connectionsHandler, err := app.NewConnectionsHandler(process.ExitContext(), &app.ConnectionsHandlerConfig{
 			InsecureMode:      process.Config.InsecureMode,
 			Clock:             process.Config.Clock,
@@ -7537,8 +7529,7 @@ func (process *TeleportProcess) initApps() {
 			MCPDemoServer:     process.Config.Apps.MCPDemoServer,
 			TargetHostPolicy:  targetHostPolicy,
 
-			// Gated until the RFD 0341 forwarded-identity path is complete.
-			AcceptForwardedIdentity: acceptForwardedIdentity,
+			AcceptForwardedIdentity: true,
 		})
 		if err != nil {
 			return trace.Wrap(err)

@@ -24,7 +24,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,7 +34,6 @@ import (
 
 	"github.com/gravitational/teleport"
 	"github.com/gravitational/teleport/api/client/proto"
-	apiutils "github.com/gravitational/teleport/api/utils"
 	"github.com/gravitational/teleport/entitlements"
 	"github.com/gravitational/teleport/lib/authz"
 	"github.com/gravitational/teleport/lib/observability/metrics"
@@ -99,8 +97,6 @@ func (c *SNIRouteConfig) CheckAndSetDefaults() error {
 // SNIRouteHandler resolves an App connection's route from its SNI when its
 // certificate has no RouteToApp, and passes every connection on to next.
 type SNIRouteHandler struct {
-	// enabled is whether the handler resolves any routes.
-	enabled         bool
 	auth            *authz.Middleware
 	next            func(ctx context.Context, conn net.Conn) error
 	resolver        *routeResolver
@@ -109,8 +105,7 @@ type SNIRouteHandler struct {
 	metrics         *accessMetrics
 }
 
-// NewSNIRouteHandler returns a handler for cfg. It resolves no routes unless
-// common.AppForwardedIdentityEnvVar is set.
+// NewSNIRouteHandler returns a handler for cfg.
 func NewSNIRouteHandler(cfg SNIRouteConfig) (*SNIRouteHandler, error) {
 	if err := cfg.CheckAndSetDefaults(); err != nil {
 		return nil, trace.Wrap(err)
@@ -129,9 +124,7 @@ func NewSNIRouteHandler(cfg SNIRouteConfig) (*SNIRouteHandler, error) {
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
-	enabled, _ := apiutils.ParseBool(os.Getenv(common.AppForwardedIdentityEnvVar))
 	return &SNIRouteHandler{
-		enabled: enabled,
 		auth: &authz.Middleware{
 			ClusterName:   cfg.ClusterName,
 			AcceptedUsage: []string{teleport.UsageAppsOnly},
@@ -161,9 +154,6 @@ func (h *SNIRouteHandler) HandleConnection(ctx context.Context, conn net.Conn) e
 // accepts reports whether the Proxy resolves conn's route from its SNI, and
 // returns conn's handshake state if it does.
 func (h *SNIRouteHandler) accepts(ctx context.Context, conn net.Conn) (tls.ConnectionState, bool) {
-	if !h.enabled {
-		return tls.ConnectionState{}, false
-	}
 	tlsConn, ok := conn.(utils.TLSConn)
 	if !ok {
 		return tls.ConnectionState{}, false

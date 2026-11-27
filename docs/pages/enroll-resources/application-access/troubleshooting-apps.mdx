@@ -207,3 +207,83 @@ application's `rewrite` configuration. See
 for details.
 {/* vale messaging.protocol-products = YES */}
 
+## Login certificate is refused for an application
+
+Clients can call some applications with the certificate that `tsh login` or a
+Machine & Workload Identity `identity` output issues. See
+[Login certificates](reference.mdx#login-certificates).
+
+### Symptom
+
+A request made with a login certificate fails with `403 Forbidden` and one of
+the following messages:
+
+```text
+This application requires a certificate for the application, such as one from `tsh app login`.
+```
+
+```text
+This application requires per-session MFA, which needs a certificate for the application.
+```
+
+### Solution
+
+The application can't be reached with a login certificate, either because of
+its type or because your role requires per-session MFA for it. Retrieve a
+certificate for the application with `tsh apps login`, or use the
+`application` or `application-tunnel` service of `tbot`.
+
+## Login certificate is denied access to an application
+
+### Symptom
+
+A request made with a login certificate fails with `403 Forbidden`, the body
+`Forbidden` and the header `X-Teleport-App-Error-Code: access-denied`.
+
+### Solution
+
+Teleport found no application at the address that your roles allow you to
+access. Check the following:
+
+- The address is the application's public address, as `tsh apps ls` shows it.
+- Your roles allow access to the application.
+- Your user isn't locked.
+- The application isn't in a leaf cluster. For a leaf cluster application,
+  retrieve a certificate for the application with `tsh apps login`.
+
+## No Application Service accepts a login certificate
+
+### Symptom
+
+A request made with a login certificate fails with `503 Service Unavailable`
+and the message:
+
+```text
+No Application Service instance can currently serve this application without a certificate for the application. Retry, or contact your Teleport administrator.
+```
+
+### Solution
+
+No Teleport Application Service instance that supports login certificates and
+serves the application can be reached. If the instances that serve the
+application are older than the Teleport Proxy Service, upgrade them to a
+[supported version](reference.mdx#requirements). Otherwise, check that they are running and connected to the cluster.
+Until then, use a certificate for the application from `tsh apps login`.
+
+## Misdirected request errors
+
+### Symptom
+
+A client using a login certificate gets `421 Misdirected Request` with the
+message:
+
+```text
+This connection serves another host. Open a new connection to the host this request names.
+```
+
+### Solution
+
+A connection made with a login certificate serves only the application whose
+address the client connected to. The error means that the client reused the
+connection for a request to another application. Configure the client to open
+a separate connection for each application.

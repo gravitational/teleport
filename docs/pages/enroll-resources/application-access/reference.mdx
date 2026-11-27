@@ -231,3 +231,68 @@ To run this command, one of the user's roles must include the
 Application Service. To learn how to set up secure access to Azure via Teleport,
 read [Protect the Azure CLI with Teleport Application
 Access](../../enroll-resources/application-access/cloud-apis/azure.mdx).
+
+## Login certificates
+
+A login certificate is the certificate that `tsh login` or a Machine & Workload
+Identity (`tbot`) `identity` output issues. Clients can use it to reach some
+applications directly, with no dedicated application certificate from
+`tsh apps login` or a `tbot` `application` output. The Teleport Proxy Service
+finds the application from the address the client connects to and checks that
+the certificate's roles allow access to it:
+
+```code
+$ tsh login --proxy=teleport.example.com
+$ curl \
+  --cert /Users/alice/.tsh/keys/teleport.example.com/alice.crt \
+  --key /Users/alice/.tsh/keys/teleport.example.com/alice.key \
+  https://grafana.teleport.example.com:3080
+```
+
+### Requirements
+
+| Service | Version |
+| - | - |
+| Teleport Proxy Service | v19.1.0 or later |
+| Teleport Application Service that serves the application | v19.1.0 or later |
+
+If no Application Service instance that serves the application meets the
+requirement, requests fail with `503 Service Unavailable`.
+
+### Supported applications
+
+Clients can use login certificates for HTTP applications and LLM applications
+that the Teleport Application Service serves. The following applications need a
+dedicated application certificate:
+
+- TCP applications
+- MCP servers
+- AWS, Azure and Google Cloud applications, including the AWS console
+- Okta applications
+- Applications that use an integration
+- Applications that use a
+  [managed upstream client certificate](../../reference/infrastructure-as-code/teleport-resources/app-v3.mdx#app-tls)
+- Applications in a leaf cluster
+- Applications for which your role requires per-session MFA
+
+### Pros and cons
+
+Compared with a dedicated application certificate, a login certificate:
+
+- Works for every supported application your roles allow.
+- Uses fewer cluster resources, since it needs no app session for each
+  application.
+- Can also call the Teleport API with your roles' permissions, where a
+  dedicated application certificate is limited to that application.
+
+### Connections
+
+Each connection made with a login certificate reaches only the application at
+the address the client connected to, so clients must open a connection for each
+application. Clients should reuse connections, such as with HTTP keep-alive.
+Each new connection adds a TLS handshake, and the Proxy Service finds the
+application and checks access when the connection opens, so later requests on a
+reused connection are faster.
+
+For the errors that Teleport returns when it refuses a login certificate,
+see [Troubleshooting](troubleshooting-apps.mdx#login-certificate-is-refused-for-an-application).
