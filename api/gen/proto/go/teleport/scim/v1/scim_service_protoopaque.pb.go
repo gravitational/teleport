@@ -39,6 +39,121 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// AuthenticateRequest authenticates a request to the SCIM service, returning an error if the request is invalid
+type AuthenticateRequest struct {
+	state             protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_Target *RequestTarget         `protobuf:"bytes,1,opt,name=target,proto3"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *AuthenticateRequest) Reset() {
+	*x = AuthenticateRequest{}
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthenticateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthenticateRequest) ProtoMessage() {}
+
+func (x *AuthenticateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *AuthenticateRequest) GetTarget() *RequestTarget {
+	if x != nil {
+		return x.xxx_hidden_Target
+	}
+	return nil
+}
+
+func (x *AuthenticateRequest) SetTarget(v *RequestTarget) {
+	x.xxx_hidden_Target = v
+}
+
+func (x *AuthenticateRequest) HasTarget() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Target != nil
+}
+
+func (x *AuthenticateRequest) ClearTarget() {
+	x.xxx_hidden_Target = nil
+}
+
+type AuthenticateRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Target describes the set of requested by the client, by integration and
+	// resource type.
+	Target *RequestTarget
+}
+
+func (b0 AuthenticateRequest_builder) Build() *AuthenticateRequest {
+	m0 := &AuthenticateRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_Target = b.Target
+	return m0
+}
+
+// AuthenticateResponse describes the response to an Authenticate request.
+type AuthenticateResponse struct {
+	state         protoimpl.MessageState `protogen:"opaque.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthenticateResponse) Reset() {
+	*x = AuthenticateResponse{}
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthenticateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthenticateResponse) ProtoMessage() {}
+
+func (x *AuthenticateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+type AuthenticateResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+}
+
+func (b0 AuthenticateResponse_builder) Build() *AuthenticateResponse {
+	m0 := &AuthenticateResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	return m0
+}
+
 // ListSCIMResourcesRequest represents a request to fetch multiple resources
 type ListSCIMResourcesRequest struct {
 	state             protoimpl.MessageState `protogen:"opaque.v1"`
@@ -51,7 +166,7 @@ type ListSCIMResourcesRequest struct {
 
 func (x *ListSCIMResourcesRequest) Reset() {
 	*x = ListSCIMResourcesRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[0]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -63,7 +178,7 @@ func (x *ListSCIMResourcesRequest) String() string {
 func (*ListSCIMResourcesRequest) ProtoMessage() {}
 
 func (x *ListSCIMResourcesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[0]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -162,7 +277,7 @@ type GetSCIMResourceRequest struct {
 
 func (x *GetSCIMResourceRequest) Reset() {
 	*x = GetSCIMResourceRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[1]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -174,7 +289,7 @@ func (x *GetSCIMResourceRequest) String() string {
 func (*GetSCIMResourceRequest) ProtoMessage() {}
 
 func (x *GetSCIMResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[1]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -234,7 +349,7 @@ type CreateSCIMResourceRequest struct {
 
 func (x *CreateSCIMResourceRequest) Reset() {
 	*x = CreateSCIMResourceRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[2]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -246,7 +361,7 @@ func (x *CreateSCIMResourceRequest) String() string {
 func (*CreateSCIMResourceRequest) ProtoMessage() {}
 
 func (x *CreateSCIMResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[2]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -330,7 +445,7 @@ type UpdateSCIMResourceRequest struct {
 
 func (x *UpdateSCIMResourceRequest) Reset() {
 	*x = UpdateSCIMResourceRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[3]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -342,7 +457,7 @@ func (x *UpdateSCIMResourceRequest) String() string {
 func (*UpdateSCIMResourceRequest) ProtoMessage() {}
 
 func (x *UpdateSCIMResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[3]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +542,7 @@ type DeleteSCIMResourceRequest struct {
 
 func (x *DeleteSCIMResourceRequest) Reset() {
 	*x = DeleteSCIMResourceRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[4]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -439,7 +554,7 @@ func (x *DeleteSCIMResourceRequest) String() string {
 func (*DeleteSCIMResourceRequest) ProtoMessage() {}
 
 func (x *DeleteSCIMResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[4]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +619,7 @@ type Resource struct {
 
 func (x *Resource) Reset() {
 	*x = Resource{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[5]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -516,7 +631,7 @@ func (x *Resource) String() string {
 func (*Resource) ProtoMessage() {}
 
 func (x *Resource) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[5]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +757,7 @@ type Meta struct {
 
 func (x *Meta) Reset() {
 	*x = Meta{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[6]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -654,7 +769,7 @@ func (x *Meta) String() string {
 func (*Meta) ProtoMessage() {}
 
 func (x *Meta) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[6]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -780,7 +895,7 @@ type ResourceList struct {
 
 func (x *ResourceList) Reset() {
 	*x = ResourceList{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[7]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -792,7 +907,7 @@ func (x *ResourceList) String() string {
 func (*ResourceList) ProtoMessage() {}
 
 func (x *ResourceList) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[7]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -883,7 +998,7 @@ type RequestTarget struct {
 
 func (x *RequestTarget) Reset() {
 	*x = RequestTarget{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[8]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1010,7 @@ func (x *RequestTarget) String() string {
 func (*RequestTarget) ProtoMessage() {}
 
 func (x *RequestTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[8]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,7 +1104,7 @@ type Page struct {
 
 func (x *Page) Reset() {
 	*x = Page{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[9]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1001,7 +1116,7 @@ func (x *Page) String() string {
 func (*Page) ProtoMessage() {}
 
 func (x *Page) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[9]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1181,7 @@ type PatchSCIMResourceRequest struct {
 
 func (x *PatchSCIMResourceRequest) Reset() {
 	*x = PatchSCIMResourceRequest{}
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[10]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1193,7 @@ func (x *PatchSCIMResourceRequest) String() string {
 func (*PatchSCIMResourceRequest) ProtoMessage() {}
 
 func (x *PatchSCIMResourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[10]
+	mi := &file_teleport_scim_v1_scim_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1156,7 +1271,10 @@ var File_teleport_scim_v1_scim_service_proto protoreflect.FileDescriptor
 
 const file_teleport_scim_v1_scim_service_proto_rawDesc = "" +
 	"\n" +
-	"#teleport/scim/v1/scim_service.proto\x12\x10teleport.scim.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\x01\n" +
+	"#teleport/scim/v1/scim_service.proto\x12\x10teleport.scim.v1\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"N\n" +
+	"\x13AuthenticateRequest\x127\n" +
+	"\x06target\x18\x01 \x01(\v2\x1f.teleport.scim.v1.RequestTargetR\x06target\"\x16\n" +
+	"\x14AuthenticateResponse\"\x97\x01\n" +
 	"\x18ListSCIMResourcesRequest\x127\n" +
 	"\x06target\x18\x01 \x01(\v2\x1f.teleport.scim.v1.RequestTargetR\x06target\x12*\n" +
 	"\x04page\x18\x02 \x01(\v2\x16.teleport.scim.v1.PageR\x04page\x12\x16\n" +
@@ -1204,8 +1322,9 @@ const file_teleport_scim_v1_scim_service_proto_rawDesc = "" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\"\x86\x01\n" +
 	"\x18PatchSCIMResourceRequest\x127\n" +
 	"\x06target\x18\x01 \x01(\v2\x1f.teleport.scim.v1.RequestTargetR\x06target\x121\n" +
-	"\apayload\x18\x02 \x01(\v2\x17.google.protobuf.StructR\apayload2\xbd\x04\n" +
-	"\vSCIMService\x12_\n" +
+	"\apayload\x18\x02 \x01(\v2\x17.google.protobuf.StructR\apayload2\x9c\x05\n" +
+	"\vSCIMService\x12]\n" +
+	"\fAuthenticate\x12%.teleport.scim.v1.AuthenticateRequest\x1a&.teleport.scim.v1.AuthenticateResponse\x12_\n" +
 	"\x11ListSCIMResources\x12*.teleport.scim.v1.ListSCIMResourcesRequest\x1a\x1e.teleport.scim.v1.ResourceList\x12W\n" +
 	"\x0fGetSCIMResource\x12(.teleport.scim.v1.GetSCIMResourceRequest\x1a\x1a.teleport.scim.v1.Resource\x12]\n" +
 	"\x12CreateSCIMResource\x12+.teleport.scim.v1.CreateSCIMResourceRequest\x1a\x1a.teleport.scim.v1.Resource\x12]\n" +
@@ -1213,56 +1332,61 @@ const file_teleport_scim_v1_scim_service_proto_rawDesc = "" +
 	"\x12DeleteSCIMResource\x12+.teleport.scim.v1.DeleteSCIMResourceRequest\x1a\x16.google.protobuf.Empty\x12[\n" +
 	"\x11PatchSCIMResource\x12*.teleport.scim.v1.PatchSCIMResourceRequest\x1a\x1a.teleport.scim.v1.ResourceBLZJgithub.com/gravitational/teleport/api/gen/proto/go/teleport/scim/v1;scimv1b\x06proto3"
 
-var file_teleport_scim_v1_scim_service_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_teleport_scim_v1_scim_service_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_teleport_scim_v1_scim_service_proto_goTypes = []any{
-	(*ListSCIMResourcesRequest)(nil),  // 0: teleport.scim.v1.ListSCIMResourcesRequest
-	(*GetSCIMResourceRequest)(nil),    // 1: teleport.scim.v1.GetSCIMResourceRequest
-	(*CreateSCIMResourceRequest)(nil), // 2: teleport.scim.v1.CreateSCIMResourceRequest
-	(*UpdateSCIMResourceRequest)(nil), // 3: teleport.scim.v1.UpdateSCIMResourceRequest
-	(*DeleteSCIMResourceRequest)(nil), // 4: teleport.scim.v1.DeleteSCIMResourceRequest
-	(*Resource)(nil),                  // 5: teleport.scim.v1.Resource
-	(*Meta)(nil),                      // 6: teleport.scim.v1.Meta
-	(*ResourceList)(nil),              // 7: teleport.scim.v1.ResourceList
-	(*RequestTarget)(nil),             // 8: teleport.scim.v1.RequestTarget
-	(*Page)(nil),                      // 9: teleport.scim.v1.Page
-	(*PatchSCIMResourceRequest)(nil),  // 10: teleport.scim.v1.PatchSCIMResourceRequest
-	(*structpb.Struct)(nil),           // 11: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),     // 12: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),             // 13: google.protobuf.Empty
+	(*AuthenticateRequest)(nil),       // 0: teleport.scim.v1.AuthenticateRequest
+	(*AuthenticateResponse)(nil),      // 1: teleport.scim.v1.AuthenticateResponse
+	(*ListSCIMResourcesRequest)(nil),  // 2: teleport.scim.v1.ListSCIMResourcesRequest
+	(*GetSCIMResourceRequest)(nil),    // 3: teleport.scim.v1.GetSCIMResourceRequest
+	(*CreateSCIMResourceRequest)(nil), // 4: teleport.scim.v1.CreateSCIMResourceRequest
+	(*UpdateSCIMResourceRequest)(nil), // 5: teleport.scim.v1.UpdateSCIMResourceRequest
+	(*DeleteSCIMResourceRequest)(nil), // 6: teleport.scim.v1.DeleteSCIMResourceRequest
+	(*Resource)(nil),                  // 7: teleport.scim.v1.Resource
+	(*Meta)(nil),                      // 8: teleport.scim.v1.Meta
+	(*ResourceList)(nil),              // 9: teleport.scim.v1.ResourceList
+	(*RequestTarget)(nil),             // 10: teleport.scim.v1.RequestTarget
+	(*Page)(nil),                      // 11: teleport.scim.v1.Page
+	(*PatchSCIMResourceRequest)(nil),  // 12: teleport.scim.v1.PatchSCIMResourceRequest
+	(*structpb.Struct)(nil),           // 13: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),     // 14: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),             // 15: google.protobuf.Empty
 }
 var file_teleport_scim_v1_scim_service_proto_depIdxs = []int32{
-	8,  // 0: teleport.scim.v1.ListSCIMResourcesRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	9,  // 1: teleport.scim.v1.ListSCIMResourcesRequest.page:type_name -> teleport.scim.v1.Page
-	8,  // 2: teleport.scim.v1.GetSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	8,  // 3: teleport.scim.v1.CreateSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	5,  // 4: teleport.scim.v1.CreateSCIMResourceRequest.resource:type_name -> teleport.scim.v1.Resource
-	8,  // 5: teleport.scim.v1.UpdateSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	5,  // 6: teleport.scim.v1.UpdateSCIMResourceRequest.resource:type_name -> teleport.scim.v1.Resource
-	8,  // 7: teleport.scim.v1.DeleteSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	6,  // 8: teleport.scim.v1.Resource.meta:type_name -> teleport.scim.v1.Meta
-	11, // 9: teleport.scim.v1.Resource.attributes:type_name -> google.protobuf.Struct
-	12, // 10: teleport.scim.v1.Meta.created:type_name -> google.protobuf.Timestamp
-	12, // 11: teleport.scim.v1.Meta.modified:type_name -> google.protobuf.Timestamp
-	5,  // 12: teleport.scim.v1.ResourceList.resources:type_name -> teleport.scim.v1.Resource
-	8,  // 13: teleport.scim.v1.PatchSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
-	11, // 14: teleport.scim.v1.PatchSCIMResourceRequest.payload:type_name -> google.protobuf.Struct
-	0,  // 15: teleport.scim.v1.SCIMService.ListSCIMResources:input_type -> teleport.scim.v1.ListSCIMResourcesRequest
-	1,  // 16: teleport.scim.v1.SCIMService.GetSCIMResource:input_type -> teleport.scim.v1.GetSCIMResourceRequest
-	2,  // 17: teleport.scim.v1.SCIMService.CreateSCIMResource:input_type -> teleport.scim.v1.CreateSCIMResourceRequest
-	3,  // 18: teleport.scim.v1.SCIMService.UpdateSCIMResource:input_type -> teleport.scim.v1.UpdateSCIMResourceRequest
-	4,  // 19: teleport.scim.v1.SCIMService.DeleteSCIMResource:input_type -> teleport.scim.v1.DeleteSCIMResourceRequest
-	10, // 20: teleport.scim.v1.SCIMService.PatchSCIMResource:input_type -> teleport.scim.v1.PatchSCIMResourceRequest
-	7,  // 21: teleport.scim.v1.SCIMService.ListSCIMResources:output_type -> teleport.scim.v1.ResourceList
-	5,  // 22: teleport.scim.v1.SCIMService.GetSCIMResource:output_type -> teleport.scim.v1.Resource
-	5,  // 23: teleport.scim.v1.SCIMService.CreateSCIMResource:output_type -> teleport.scim.v1.Resource
-	5,  // 24: teleport.scim.v1.SCIMService.UpdateSCIMResource:output_type -> teleport.scim.v1.Resource
-	13, // 25: teleport.scim.v1.SCIMService.DeleteSCIMResource:output_type -> google.protobuf.Empty
-	5,  // 26: teleport.scim.v1.SCIMService.PatchSCIMResource:output_type -> teleport.scim.v1.Resource
-	21, // [21:27] is the sub-list for method output_type
-	15, // [15:21] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	10, // 0: teleport.scim.v1.AuthenticateRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	10, // 1: teleport.scim.v1.ListSCIMResourcesRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	11, // 2: teleport.scim.v1.ListSCIMResourcesRequest.page:type_name -> teleport.scim.v1.Page
+	10, // 3: teleport.scim.v1.GetSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	10, // 4: teleport.scim.v1.CreateSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	7,  // 5: teleport.scim.v1.CreateSCIMResourceRequest.resource:type_name -> teleport.scim.v1.Resource
+	10, // 6: teleport.scim.v1.UpdateSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	7,  // 7: teleport.scim.v1.UpdateSCIMResourceRequest.resource:type_name -> teleport.scim.v1.Resource
+	10, // 8: teleport.scim.v1.DeleteSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	8,  // 9: teleport.scim.v1.Resource.meta:type_name -> teleport.scim.v1.Meta
+	13, // 10: teleport.scim.v1.Resource.attributes:type_name -> google.protobuf.Struct
+	14, // 11: teleport.scim.v1.Meta.created:type_name -> google.protobuf.Timestamp
+	14, // 12: teleport.scim.v1.Meta.modified:type_name -> google.protobuf.Timestamp
+	7,  // 13: teleport.scim.v1.ResourceList.resources:type_name -> teleport.scim.v1.Resource
+	10, // 14: teleport.scim.v1.PatchSCIMResourceRequest.target:type_name -> teleport.scim.v1.RequestTarget
+	13, // 15: teleport.scim.v1.PatchSCIMResourceRequest.payload:type_name -> google.protobuf.Struct
+	0,  // 16: teleport.scim.v1.SCIMService.Authenticate:input_type -> teleport.scim.v1.AuthenticateRequest
+	2,  // 17: teleport.scim.v1.SCIMService.ListSCIMResources:input_type -> teleport.scim.v1.ListSCIMResourcesRequest
+	3,  // 18: teleport.scim.v1.SCIMService.GetSCIMResource:input_type -> teleport.scim.v1.GetSCIMResourceRequest
+	4,  // 19: teleport.scim.v1.SCIMService.CreateSCIMResource:input_type -> teleport.scim.v1.CreateSCIMResourceRequest
+	5,  // 20: teleport.scim.v1.SCIMService.UpdateSCIMResource:input_type -> teleport.scim.v1.UpdateSCIMResourceRequest
+	6,  // 21: teleport.scim.v1.SCIMService.DeleteSCIMResource:input_type -> teleport.scim.v1.DeleteSCIMResourceRequest
+	12, // 22: teleport.scim.v1.SCIMService.PatchSCIMResource:input_type -> teleport.scim.v1.PatchSCIMResourceRequest
+	1,  // 23: teleport.scim.v1.SCIMService.Authenticate:output_type -> teleport.scim.v1.AuthenticateResponse
+	9,  // 24: teleport.scim.v1.SCIMService.ListSCIMResources:output_type -> teleport.scim.v1.ResourceList
+	7,  // 25: teleport.scim.v1.SCIMService.GetSCIMResource:output_type -> teleport.scim.v1.Resource
+	7,  // 26: teleport.scim.v1.SCIMService.CreateSCIMResource:output_type -> teleport.scim.v1.Resource
+	7,  // 27: teleport.scim.v1.SCIMService.UpdateSCIMResource:output_type -> teleport.scim.v1.Resource
+	15, // 28: teleport.scim.v1.SCIMService.DeleteSCIMResource:output_type -> google.protobuf.Empty
+	7,  // 29: teleport.scim.v1.SCIMService.PatchSCIMResource:output_type -> teleport.scim.v1.Resource
+	23, // [23:30] is the sub-list for method output_type
+	16, // [16:23] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_teleport_scim_v1_scim_service_proto_init() }
@@ -1276,7 +1400,7 @@ func file_teleport_scim_v1_scim_service_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teleport_scim_v1_scim_service_proto_rawDesc), len(file_teleport_scim_v1_scim_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

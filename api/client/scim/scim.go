@@ -106,6 +106,16 @@ func NewClient(grpcClient scimpb.SCIMServiceClient) *Client {
 	return &Client{grpcClient: grpcClient}
 }
 
+// Authenticate checks that a SCIM request is minimally valid before committing to send the whole request to the SCIM service.
+func (c *Client) Authenticate(ctx context.Context, req *scimpb.AuthenticateRequest) (*scimpb.AuthenticateResponse, error) {
+	var trailer metadata.MD
+	resp, err := c.grpcClient.Authenticate(ctx, req, grpc.Trailer(&trailer))
+	if err != nil {
+		return nil, trace.Wrap(wrapRateLimitErr(trailer, err), "handling SCIM authenticate request")
+	}
+	return resp, nil
+}
+
 // ListSCIMResources fetches resources of a given type.
 func (c *Client) ListSCIMResources(ctx context.Context, req *scimpb.ListSCIMResourcesRequest) (*scimpb.ResourceList, error) {
 	var trailer metadata.MD

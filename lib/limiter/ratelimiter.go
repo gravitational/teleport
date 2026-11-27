@@ -145,7 +145,7 @@ func (l *RateLimiter) RegisterRequest(token string) error {
 	if delay > 0 {
 		return &RateLimitExceededError{
 			Delay: delay,
-			err:   trace.LimitExceeded("rate limit exceeded, try again in %v", delay),
+			Err:   trace.LimitExceeded("rate limit exceeded, try again in %v", delay),
 		}
 	}
 	return nil
