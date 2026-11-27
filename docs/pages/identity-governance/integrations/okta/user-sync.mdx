@@ -13,7 +13,7 @@ page_type: how-to
 
 Okta user sync imports Okta users as Teleport users via a continuous
 reconciliation loop. User sync works in tandem with the Teleport [SCIM
-integration](./scim-integration.mdx#how-it-works). 
+integration](./scim-integration.mdx#how-it-works).
 
 Unlike the SCIM integration, user sync is initiated from the Teleport side, and
 therefore requires API access to Okta. It is also slower than SCIM. However, it
@@ -27,11 +27,21 @@ enrollment flow.
 
 {/* lint ignore page-structure remark-lint */}
 
+## How it works
+
+Okta API services app provides credentials for Teleport to access Okta API. It
+authenticates Teleport by verifying the JWT tokens issued by Teleport. This app will
+have [Okta custom admin
+role](https://help.okta.com/en-us/content/topics/security/custom-admin-role/custom-admin-roles.htm)
+and [Okta resource
+set](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-resource-set.htm)
+assigned to it allowing limiting Teleport access to the Okta organization resources.
+
 ## Prerequisites
 
 (!docs/pages/includes/edition-prereqs-tabs.mdx edition="Teleport Enterprise (v17.3.0 or higher)"!)
 
-- An Okta authentication connector. 
+- An Okta authentication connector.
 
   <Admonition type="important">
   Before following the guided user sync integration flow, you must have
@@ -53,58 +63,41 @@ Teleport RBAC configuration. To limit the scope of the integration, ensure that:
   [app_labels](../../../enroll-resources/application-access/configuration/controls.mdx) field
   with a wildcard value. Since Teleport uses this field to govern access to Okta
   applications, wildcard values will grant Teleport users access to all Okta
-  applications. 
+  applications.
 - (Optional) You have organized your Okta applications and groups into [Okta
   resource
   sets](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-resource-set.htm),
   which allow you to limit the scope your Okta access token.
 
-## Step 1/3. Create an Okta API Services app
-
-Okta API services app provides credentials for Teleport to access Okta API. This
-app will have [Okta custom admin
-role](https://help.okta.com/en-us/content/topics/security/custom-admin-role/custom-admin-roles.htm)
-and [Okta resource
-set](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-resource-set.htm)
-assigned to it allowing limiting Teleport access to the Okta organization
-resources.
-
-### Create an app with a custom admin role
-
-1. Create Okta API Services app. From the main navigation menu, select
-   **Applications** -> **Applications**, and click **Create App Integration**.
-   Select API Services, then click **Next**.
-
-   ![Create Okta API app](../../../../img/enterprise/plugins/okta/okta-api-app-1.png)
+## Step 1/4. Create a custom admin role for the app
 
 1. Create an admin role for the app. Okta API Services apps require assigning
    admin roles to be able to provide access to Okta resources. From the main
    navigation menu, select **Security** -> **Administrators**, then go to the
-   **Roles** tab and click **Create new role**:
+   **Roles** tab and click **Create new role**.
 
-   ![Create new Okta admin role](../../../../img/enterprise/plugins/okta/okta-create-new-admin-role.png)
-
-1. Type in the role name and optionally the description and select the following permissions for the role:
+2. Type in the role name and optionally the description and select the following
+   permissions for the role:
 
    **User**
-   
+
    - View users and their details
    - Edit users' group membership
    - Edit users' application assignments
-   
+
    **Group**
-   
+
    - View groups and their details
    - Manage group membership
-   
+
    **Application**
-   
+
    - View an application and its details
-   - Edit application's user assignments 
+   - Edit application's user or group assignments
 
-1. And finally click **Save role**.
+3. Click **Save role**.
 
-### Create a resource set for the app
+## Step 2/4. Create a resource set for the app
 
 Create an [Okta resource
 set](https://help.okta.com/en-us/content/topics/security/custom-admin-role/create-resource-set.htm),
@@ -116,29 +109,113 @@ section.
 
 1. Click **+ Add Resource** to add 3 resource types: *Users*, *Groups* and *Applications*.
 
-   ![Create new Okta resource set](../../../../img/enterprise/plugins/okta/okta-create-new-resource-set.png)
+   You can limit Teleport's access to Okta resources by adjusting the resources in the
+   set. Remember to always include the Okta SAML 2.0 application that you created as a
+   prerequisite to the User Sync integration. The simplest setup should look like
+   this:
 
-   You can limit Teleport's access to Okta resources by adjusting the resources
-   in the set. Remember to include the Okta SAML 2.0 application that you
-   created as a prerequisite to the user sync integration.
+   **Users**
+
+   All users
+
+   **Groups**
+
+   All groups
+
+   **Applications**
+
+   All applications
 
 1. After setting up the resources and filling out the name and optional
    description click **Create** and proceed.
 
-### Configure app permissions
+## Step 3/4. Create and configure Okta API Services app
+
+This step assumes you are still in the **Okta Integration** configuration wizard on
+the **Sync Users** step. If not you can get back there with the instructions provided
+below.
+
+<details>
+<summary>Editing User Sync configuration</summary>
+
+   1. Navigate to **Zero Trust Access** on the left sidebar, then select **Integrations** and click on the **Okta** row.
+   2. Click 3-dots on the top-right corner of the **User Sync** tile and select **Enable**/**Edit Configuration**.
+
+</details>
+
+1. In Okta web UI, from the main navigation menu, select **Applications** -> **Applications**, and
+   click **Create App Integration**.  Select _API Services_, then click **Next**.
+
+   ![Create Okta API app](../../../../img/enterprise/plugins/okta/okta-api-app-1.png)
+
+1. Give your application a name, select _Use Okta-generated client ID_ and click **Save**.
 
 1. Disable proof of possession. Teleport does not support DPoP when using OAuth
-   authorization for an Okta API Services app. 
+   authorization for an Okta API Services app. The previous step should end up in the
+   **General** configuration tab for the application. Scroll down to the **General
+   Settings** tile and click **Edit**. Then uncheck _Require Demonstrating Proof of
+   *Possession (DPoP) header in token requests_ and click **Save**.
 
-   To disable DPoP, stay in the **General** tab, scroll down to the **General
-   Settings** section and click **Edit** in the top-right corner of the section.
-   Then uncheck the "Require Demonstrating Proof of Possession (DPoP) header in
-   token requests" checkbox and click **Save**.
+1. To allow Teleport access to Okta, the Okta API Services app must be able to verify
+   the JWT tokens issued by Teleport. In order to do this, you will configure the app
+   with the Teleport public key for Okta.
 
-   ![Create Okta API app](../../../../img/enterprise/plugins/okta/okta-disable-dpop.png)
+   The procedure varies slightly depending on whether your Teleport cluster is
+   accessible over the public internet:
 
-2. Set up Okta API scopes. In the **Okta API Scopes** tab grant the following
-   scopes: 
+   <Tabs groupId="saml-app" defaultValue="public">
+   <TabItem label="Public Teleport cluster" value="public">
+
+      Setup public key. While still in **General** configuration tab, scroll to the
+      **Public keys** tile and click **Edit**.
+
+      **If your cluster is public:** Select _Use a URL to fetch keys dynamically_ and
+      paste this URL:
+
+      ```
+      https://<Var name="example.teleport.sh" />/v1/.well-known/jwks-okta
+      ```
+
+      Then click **Save**.
+
+   </TabItem>
+   <TabItem label="Private Teleport cluster" value="private">
+
+      Setup public key. While still in **General** configuration tab, scroll to the
+      **Public keys** tile and click **Edit**.
+
+      **If your cluster is private:** Open the URL below and copy the content of first key:
+
+      ```
+      https://<Var name="example.teleport.sh" />/v1/.well-known/jwks-okta
+      ```
+
+      E.g. for a JWKS like:
+
+      ```json
+      {"keys":[{"kty":"EC","alg":"ES256","crv":"P-256","x":"6MwmQ3MygmD684xGM4KgCuNp43yyMUPFPD0VBR3E7OE","y":"wTXK7Eu1YSUzaUklkAQulD1dyjtjPCKfH1_2mbwB3vI","use":"sig","kid":"6DmMGc_gW-9A7qvbyHez_lrVCi8pHttesITktBMwl4A"}]}
+      ```
+
+      The part that has to be copied is:
+
+      ```json
+      {"kty":"EC","alg":"ES256","crv":"P-256","x":"6MwmQ3MygmD684xGM4KgCuNp43yyMUPFPD0VBR3E7OE","y":"wTXK7Eu1YSUzaUklkAQulD1dyjtjPCKfH1_2mbwB3vI","use":"sig","kid":"6DmMGc_gW-9A7qvbyHez_lrVCi8pHttesITktBMwl4A"}
+      ```
+
+      Select _Save keys in Okta_, click **Add key**, paste the copied key in the box and click **Done**. Then click **Save**.
+
+   </TabItem>
+   </Tabs>
+
+1. Setup public key credentials. While still in **General** tab, scroll to **Client
+   Credentials**. Click **Edit**, select _Public key / Private key_ and click **Save**.
+
+   **Note:** Sometimes, due to a bug in Okta, you may encounter an error like: `An
+   active client authentication (sig) key or URL is required.`. If this is the case
+   and you set up the key, reload the page and try again.
+
+1. Set up Okta API scopes. In the **Okta API Scopes** tab grant the following
+   scopes:
 
    - `okta.apps.read`
    - `okta.apps.manage`
@@ -147,71 +224,13 @@ section.
    - `okta.users.read`
    - `okta.users.manage`
 
-   ![Okta API scopes setup](../../../../img/enterprise/plugins/okta/okta-api-app-scopes.png)
+   If you are setting up the integration in the read-only mode (Access Requests and
+   bidirectional Access List sync disabled), you can skip all the `*.manage` scopes.
 
-3. Assign an admin role to the app. Navigate to the **Admin roles**, and click
-   **Edit assignments**.
+1. Assign an admin role to the app. Navigate to the **Admin roles** configuration tab,
+   and click **Edit assignments**. Then select the custom admin role and resource set created earlier and click **Save Changes**.
 
-   ![Create Okta API app](../../../../img/enterprise/plugins/okta/okta-api-app-role-assignment.png)
-
-4. Select the custom admin role and the resource set created earlier and click
-   **Save changes**.
-
-## Step 2/3. Configure the app to trust Teleport JWTs
-
-To allow Teleport access to Okta, the Okta API Services app created in the
-previous step must be able to verify the JWT tokens issued by Teleport. In order
-to do this, you will configure the app with the Teleport public key for Okta.
-
-The procedure varies slightly depending on whether your Teleport cluster is
-accessible over the public internet:.
-
-<Tabs>
-<TabItem label="Public Teleport cluster">
-
-1. Copy the JWKS URL displayed in the **Step 2** of the integration enrollment
-   screen.
-
-1. In the Okta admin UI, in **Applications** -> **Applications**, find your Okta
-   API services app. In the app settings, in the **General** tab, click on
-   **Edit** on the top right corner in the **Client Credentials** section and
-   change Client authentication to "Public key / Private key".
-
-1. In the same section, in the **PUBLIC KEYS** subsection, select "Use a URL to
-   fetch keys dynamically" and paste the Teleport JWKS URL for Okta. Click
-   **Save**.
-
-   ![Okta API app public key for public
-   cluster](../../../../img/enterprise/plugins/okta/okta-api-app-public-cluster-pub-key.png)
-
-</TabItem>
-<TabItem label="Private Teleport cluster">
-
-1. Click on **If your cluster is private** in **Step 2** of the integration
-   enrollment screen. It will display a JSON document containing the cluster's
-   public key.
-
-1. Copy the public key JSON.
-
-1. In the Okta admin UI, navigate to **Applications** -> **Applications**. Find
-   your Okta API services app. In the app settings, in the **General** tab,
-   click on **Edit** on the top right corner in the **Client Credentials**
-   section and change Client authentication to "Public key / Private key".
-
-1. In the **PUBLIC KEYS** subsection, select "Save keys in Okta", and click **Add key**.
-
-1. Paste the public key JSON and click **Done**.
-
-1. Click **Save** in the previous screen. Disregard the "Invalid DateTime"
-   message in the *Created* column. This value will become a valid date once you
-   click **Save**.
-
-   ![Okta API app - private cluster pub key #3](../../../../img/enterprise/plugins/okta/okta-api-app-private-cluster-pub-key-3.png)
-
-</TabItem>
-</Tabs>
-
-## Step 3/3. Provide your client ID
+## Step 4/4. Provide your client ID
 
 1. In the Okta admin UI, in **Applications** -> **Applications**, find your Okta
    API services app. In the app settings in the **General** tab you will find
@@ -230,7 +249,7 @@ accessible over the public internet:.
 
 During synchronization, the Okta integration will create Teleport user accounts
 for all users assigned to the Okta SAML app for the Teleport auth connector used
-to enroll the Okta integration. 
+to enroll the Okta integration.
 
 The Teleport users created by the synchronization process or SCIM provisioning
 all inherit their username from the upstream Okta organization, and are given a
