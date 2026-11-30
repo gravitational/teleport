@@ -206,8 +206,24 @@ requires that you:
 
    To publish CRLs, run the following in Windows:
      certutil -dspublish ./out-db_client-5b7ec7f7.crl TeleportDB "example.com"
-     certutil -dspublish ./out-db_client-override-5b7ec7f7.crl TeleportDB "B4TK2353F87SEBD6J60P4N4IC8SVE5OH_example.com"
+     certutil -dspublish ./out-db_client-override-5b7ec7f7.crl TeleportDB "O_B4TK2353F87SEBD6J60P4N4IC8SVE5OH_example.com"
    ```
+
+   <Admonition type="warning" title="Republish database CRLs after upgrading to Teleport v18.11.13">
+   Unlike the CRLs that the Windows Desktop Service publishes for desktop
+   access, database CRLs are never republished automatically. After you upgrade
+   to Teleport v18.11.13 and newer from an earlier version, run `tctl auth crl` and
+   the publish commands again.
+
+   Earlier versions publish override CRLs under names without the `O_` prefix.
+   Override certificates look up the `O_`-prefixed CRL first and fall back to
+   the unprefixed name. Existing deployments keep working through the fallback,
+   but a future release removes it.
+
+   Run `tctl auth crl` with a `tctl` that matches your Auth Service version.
+   Starting in v18.11.13, `tctl` prints `O_`-prefixed names, which certificates
+   issued by an earlier Auth Service do not reference.
+   </Admonition>
 
 4. Describe the complete trust chain, for each certificate override, in the
    `cert_authority_override` resource (leaf to root). This allows `kinit` to
