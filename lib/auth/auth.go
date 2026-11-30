@@ -5951,6 +5951,7 @@ func (a *Server) RegisterInventoryControlStream(ics client.UpstreamInventoryCont
 		ServerID: a.ServerID,
 		Capabilities: proto.DownstreamInventoryHello_SupportedCapabilities_builder{
 			NodeHeartbeats:                  true,
+			NodeCleanup:                     a.inventory.SSHCleanupEnabled(),
 			AppHeartbeats:                   true,
 			AppCleanup:                      true,
 			DatabaseHeartbeats:              true,
@@ -7362,9 +7363,10 @@ func (a *Server) UpsertProxyServerWithoutReturn(ctx context.Context, server type
 	return trace.Wrap(err)
 }
 
-// UpsertNode implements [services.Presence] by delegating to [Server.Services]
-// and potentially emitting a [usagereporter] event.
-func (a *Server) UpsertNode(ctx context.Context, server types.Server) (*types.KeepAlive, error) {
+// UpsertSSHServer implements [services.PresenceInternal] by delegating to
+// [Server.Services] and potentially emitting a [usagereporter] event. It returns
+// the upserted server with its revision populated.
+func (a *Server) UpsertSSHServer(ctx context.Context, server types.Server) (types.Server, error) {
 	if !validServerHostname(server.GetHostname()) {
 		a.logger.DebugContext(a.closeCtx, "sanitizing invalid server hostname",
 			"server", server.GetName(),
@@ -7375,7 +7377,7 @@ func (a *Server) UpsertNode(ctx context.Context, server types.Server) (*types.Ke
 		}
 	}
 
-	lease, err := a.Services.UpsertNode(ctx, server)
+	upserted, err := a.Services.UpsertSSHServer(ctx, server)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -7394,7 +7396,24 @@ func (a *Server) UpsertNode(ctx context.Context, server types.Server) (*types.Ke
 		Static: server.Expiry().IsZero(),
 	})
 
-	return lease, nil
+	return upserted, nil
+}
+
+// UpsertNode implements [services.Presence] by delegating to [Server.UpsertSSHServer].
+func (a *Server) UpsertNode(ctx context.Context, server types.Server) (*types.KeepAlive, error) {
+	upserted, err := a.UpsertSSHServer(ctx, server)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	if upserted.Expiry().IsZero() {
+		return &types.KeepAlive{}, nil
+	}
+	return &types.KeepAlive{
+		Type:    types.KeepAlive_NODE,
+		Name:    upserted.GetName(),
+		Expires: upserted.Expiry(),
+		Scope:   upserted.GetScope(),
+	}, nil
 }
 
 // enforceLicense checks if the license allows the given resource type to be

@@ -816,6 +816,8 @@ type resourceKey struct {
 type heartBeatInfo[T any] struct {
 	// resource is the most recently heartbeated item (if any).
 	resource T
+	// revision is the backend revision from the last successful upsert.
+	revision string
 	// retryUpsert indicates that writing the lease failed and should be retried.
 	retryUpsert bool
 	// lease is used to keep alive a resource that was previously sent over a heartbeat.

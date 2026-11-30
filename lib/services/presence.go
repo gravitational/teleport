@@ -217,6 +217,15 @@ type PresenceInternal interface {
 	// second. It returns the upserted server with its revision populated.
 	UpsertProxyServer(ctx context.Context, server types.Server) (types.Server, error)
 
+	// UpsertSSHServer registers ssh server presence. It returns the upserted
+	// server with its revision populated.
+	UpsertSSHServer(ctx context.Context, server types.Server) (types.Server, error)
+
+	// ConditionalDeleteSSHServer removes an ssh server only if its stored
+	// revision matches. It returns CompareFailed on a mismatch or if the server
+	// does not exist.
+	ConditionalDeleteSSHServer(ctx context.Context, req *presencev1.DeleteSSHServerRequest, revision string) error
+
 	UpsertHostUserInteractionTime(ctx context.Context, name string, loginTime time.Time) error
 	GetHostUserInteractionTime(ctx context.Context, name string) (time.Time, error)
 	UpdateNode(ctx context.Context, server types.Server) (types.Server, error)

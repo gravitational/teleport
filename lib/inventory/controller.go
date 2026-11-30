@@ -55,7 +55,8 @@ import (
 // Auth is an interface representing the subset of the auth API that must be made available
 // to the controller in order for it to be able to handle control streams.
 type Auth interface {
-	UpsertNode(context.Context, types.Server) (*types.KeepAlive, error)
+	UpsertSSHServer(context.Context, types.Server) (types.Server, error)
+	ConditionalDeleteSSHServer(ctx context.Context, req *presencev1.DeleteSSHServerRequest, revision string) error
 
 	UpsertApplicationServer(context.Context, types.AppServer) (*types.KeepAlive, error)
 	UnconditionalUpdateApplicationServer(context.Context, types.AppServer) (types.AppServer, error)
@@ -86,8 +87,11 @@ const (
 	sshKeepAliveOk  testEvent = "ssh-keep-alive-ok"
 	sshKeepAliveErr testEvent = "ssh-keep-alive-err"
 
-	sshUpsertOk  testEvent = "ssh-upsert-ok"
-	sshUpsertErr testEvent = "ssh-upsert-err"
+	sshUpsertOk   testEvent = "ssh-upsert-ok"
+	sshUpsertErr  testEvent = "ssh-upsert-err"
+	sshDelOk      testEvent = "ssh-del-ok"
+	sshDelErr     testEvent = "ssh-del-err"
+	sshDelSkipped testEvent = "ssh-del-skipped"
 
 	sshUpsertRetryOk  testEvent = "ssh-upsert-retry-ok"
 	sshUpsertRetryErr testEvent = "ssh-upsert-retry-err"
@@ -272,6 +276,7 @@ type Controller struct {
 	serverTTL                    time.Duration
 	instanceTTL                  time.Duration
 	instanceHBEnabled            bool
+	sshCleanupEnabled            bool
 	instanceHBVariableDuration   *interval.VariableDuration
 	sshHBVariableDuration        *interval.VariableDuration
 	appHBVariableDuration        *interval.VariableDuration
@@ -358,6 +363,7 @@ func NewController(auth Auth, usageReporter usagereporter.UsageReporter, opts ..
 		serverTTL:                    serverTTL,
 		instanceTTL:                  apidefaults.InstanceHeartbeatTTL,
 		instanceHBEnabled:            !instanceHeartbeatsDisabledEnv(),
+		sshCleanupEnabled:            !sshCleanupDisabledEnv(),
 		instanceHBVariableDuration:   instanceHBVariableDuration,
 		sshHBVariableDuration:        sshHBVariableDuration,
 		appHBVariableDuration:        appHBVariableDuration,
@@ -432,6 +438,12 @@ func (c *Controller) ConnectedServiceCounts() map[types.SystemRole]uint64 {
 // ConnectedServiceCount returns the number of a particular connected service in the inventory.
 func (c *Controller) ConnectedServiceCount(systemRole types.SystemRole) uint64 {
 	return c.serviceCounter.get(systemRole)
+}
+
+// SSHCleanupEnabled reports whether SSH server heartbeats are deleted on graceful
+// agent shutdown.
+func (c *Controller) SSHCleanupEnabled() bool {
+	return c.sshCleanupEnabled
 }
 
 func (c *Controller) testEvent(event testEvent) {
@@ -792,12 +804,19 @@ func variableRateHeartbeatsDisabledEnv() bool {
 	return os.Getenv("TELEPORT_UNSTABLE_DISABLE_VARIABLE_RATE_HEARTBEATS") == "yes"
 }
 
+// sshCleanupDisabledEnv checks if SSH cleanup has been explicitly disabled via
+// environment variable.
+func sshCleanupDisabledEnv() bool {
+	return os.Getenv("TELEPORT_UNSTABLE_DISABLE_SSH_CLEANUP") == "yes"
+}
+
 // doResourceCleanup handles deletion of resources in response to a goodbye message. cleanup may only
 // be partially applied if too much concurrent cleanup is ongoing and/or if cleanup is taking too long.
 func (c *Controller) doResourceCleanup(handle *upstreamHandle) {
 	cleanupCtx, cancel := context.WithTimeout(c.closeContext, c.cleanupTimeout)
 	defer cancel()
 	slog.DebugContext(c.closeContext, "Cleaning up resources in response to instance termination",
+		"ssh_server", handle.sshServer != nil,
 		"apps", len(handle.appServers),
 		"dbs", len(handle.databaseServers),
 		"kube", len(handle.kubernetesServers),
@@ -841,6 +860,41 @@ func (c *Controller) doResourceCleanup(handle *upstreamHandle) {
 			}
 			slog.WarnContext(c.closeContext, "Failed to delete windows desktop service on termination",
 				"windows_desktop_service", handle.Hello().GetServerID(),
+				"error", err,
+			)
+		}
+	}
+
+	// An empty revision means no upsert on this stream succeeded, so there is
+	// nothing of ours to delete.
+	if handle.sshServer != nil && handle.sshServer.revision != "" && c.sshCleanupEnabled {
+		if err := c.cleanupLimiter.Wait(cleanupCtx); err != nil {
+			slog.WarnContext(c.closeContext, "halting remaining resource cleanup", "instance_id", handle.Hello().GetServerID(), "error", err)
+			return
+		}
+
+		err := c.auth.ConditionalDeleteSSHServer(cleanupCtx, presencev1.DeleteSSHServerRequest_builder{
+			Name:  handle.Hello().GetServerID(),
+			Scope: handle.Hello().GetScope(),
+		}.Build(), handle.sshServer.revision)
+		switch {
+		case err == nil:
+			c.testEvent(sshDelOk)
+		// CompareFailed means the server was rewritten or is already gone, and
+		// either way it is not ours to delete.
+		case trace.IsCompareFailed(err):
+			c.testEvent(sshDelSkipped)
+			slog.DebugContext(c.closeContext, "Skipping SSH server removal, it was rewritten or removed since this stream last wrote it",
+				"ssh_server", handle.Hello().GetServerID(),
+				"error", err,
+			)
+		default:
+			c.testEvent(sshDelErr)
+			if cleanupCtx.Err() != nil {
+				return
+			}
+			slog.WarnContext(c.closeContext, "Failed to remove SSH server on termination",
+				"ssh_server", handle.Hello().GetServerID(),
 				"error", err,
 			)
 		}
@@ -1067,8 +1121,9 @@ func (c *Controller) handleSSHServerHB(handle *upstreamHandle, sshServer *types.
 		handle.sshServer.resource = sshServer
 	}
 
-	if _, err := c.auth.UpsertNode(c.closeContext, handle.sshServer.resource); err == nil {
+	if upserted, err := c.auth.UpsertSSHServer(c.closeContext, handle.sshServer.resource); err == nil {
 		c.testEvent(sshUpsertOk)
+		handle.sshServer.revision = upserted.GetRevision()
 		// reset the error status
 		handle.sshServer.keepAliveErrs = 0
 		handle.sshServer.retryUpsert = false
@@ -1705,12 +1760,13 @@ func (c *Controller) keepAliveSSHServer(handle *upstreamHandle, now time.Time) e
 	}
 
 	handle.sshServer.resource.SetExpiry(now.Add(c.serverTTL).UTC())
-	if _, err := c.auth.UpsertNode(c.closeContext, handle.sshServer.resource); err == nil {
+	if upserted, err := c.auth.UpsertSSHServer(c.closeContext, handle.sshServer.resource); err == nil {
 		if handle.sshServer.retryUpsert {
 			c.testEvent(sshUpsertRetryOk)
 		} else {
 			c.testEvent(sshKeepAliveOk)
 		}
+		handle.sshServer.revision = upserted.GetRevision()
 		handle.sshServer.keepAliveErrs = 0
 		handle.sshServer.retryUpsert = false
 	} else {

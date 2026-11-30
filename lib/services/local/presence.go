@@ -419,9 +419,9 @@ func (s *PresenceService) GetNodes(ctx context.Context, namespace string) ([]typ
 	return stream.Collect(s.sshServers.Resources(ctx, "", ""))
 }
 
-// UpsertNode registers node presence, permanently if TTL is 0 or for the
-// specified duration with second resolution if it's >= 1 second.
-func (s *PresenceService) UpsertNode(ctx context.Context, server types.Server) (*types.KeepAlive, error) {
+// UpsertSSHServer registers ssh server presence. It returns the upserted server
+// with its revision populated.
+func (s *PresenceService) UpsertSSHServer(ctx context.Context, server types.Server) (types.Server, error) {
 	if server.GetNamespace() == "" {
 		server.SetNamespace(apidefaults.Namespace)
 	}
@@ -430,6 +430,14 @@ func (s *PresenceService) UpsertNode(ctx context.Context, server types.Server) (
 	}
 
 	upserted, err := s.sshServers.UpsertResource(ctx, server)
+	return upserted, trace.Wrap(err)
+}
+
+// UpsertNode implements [services.Presence] by delegating to
+// [PresenceService.UpsertSSHServer]. A server with no expiry is static, so it
+// gets an empty keepalive.
+func (s *PresenceService) UpsertNode(ctx context.Context, server types.Server) (*types.KeepAlive, error) {
+	upserted, err := s.UpsertSSHServer(ctx, server)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -477,6 +485,21 @@ func (s *PresenceService) AppendPutAppServerActions(
 		Condition: condition,
 		Action:    backend.Put(item),
 	}), nil
+}
+
+// ConditionalDeleteSSHServer removes an ssh server only if its stored revision
+// matches. It returns CompareFailed on a mismatch or if the server does not
+// exist.
+func (s *PresenceService) ConditionalDeleteSSHServer(ctx context.Context, req *presencev1.DeleteSSHServerRequest, revision string) error {
+	if req.GetName() == "" {
+		return trace.BadParameter("no name specified for ssh server deletion")
+	}
+
+	svc, err := s.sshServers.WithScopePrefix(req.GetScope())
+	if err != nil {
+		return trace.Wrap(err)
+	}
+	return trace.Wrap(svc.ConditionalDeleteResource(ctx, req.GetName(), revision))
 }
 
 // AppendPutNodeActions adds conditional actions to an atomic write to create

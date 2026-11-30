@@ -50,8 +50,12 @@ import (
 // LoadtestCommand implements the `tctl loadtest` family of commands.
 type LoadtestCommand struct {
 	config *servicecfg.Config
+	// globals is kept so that `loadtest node-shutdowns` can reuse the global
+	// --insecure flag for the connections it makes itself.
+	globals *tctlcfg.GlobalCLIFlags
 
 	nodeHeartbeats *kingpin.CmdClause
+	nodeShutdowns  *kingpin.CmdClause
 
 	watch       *kingpin.CmdClause
 	auditEvents *kingpin.CmdClause
@@ -64,6 +68,15 @@ type LoadtestCommand struct {
 	duration    time.Duration
 	concurrency int
 
+	token           string
+	proxyServer     string
+	joinConcurrency int
+	hold            time.Duration
+	streamTimeout   time.Duration
+	goodbyeTimeout  time.Duration
+	skipGoodbye     bool
+	alpnUpgrade     bool
+
 	kind   string
 	ops    string
 	format string
@@ -73,8 +86,9 @@ type LoadtestCommand struct {
 }
 
 // Initialize allows LoadtestCommand to plug itself into the CLI parser
-func (c *LoadtestCommand) Initialize(app *kingpin.Application, _ *tctlcfg.GlobalCLIFlags, config *servicecfg.Config) {
+func (c *LoadtestCommand) Initialize(app *kingpin.Application, globals *tctlcfg.GlobalCLIFlags, config *servicecfg.Config) {
 	c.config = config
+	c.globals = globals
 	loadtest := app.Command("loadtest", "Tools for generating artificial load").Hidden()
 
 	c.nodeHeartbeats = loadtest.Command("node-heartbeats", "Generate artificial node heartbeats").Hidden()
@@ -87,6 +101,17 @@ func (c *LoadtestCommand) Initialize(app *kingpin.Application, _ *tctlcfg.Global
 	c.nodeHeartbeats.Flag("concurrency", "Max concurrent requests").Default(
 		strconv.Itoa(runtime.NumCPU() * 16),
 	).IntVar(&c.concurrency)
+
+	c.nodeShutdowns = loadtest.Command("node-shutdowns", "Join simulated SSH agents, then have them all send an inventory goodbye at once").Hidden()
+	c.nodeShutdowns.Flag("count", "Number of agents to join").Default("1000").IntVar(&c.count)
+	c.nodeShutdowns.Flag("token", "Provision token with the Node role. Defaults to a temporary token that is deleted once the agents join").StringVar(&c.token)
+	c.nodeShutdowns.Flag("proxy", "Proxy server address. Defaults to the cluster's public proxy address").StringVar(&c.proxyServer)
+	c.nodeShutdowns.Flag("labels", "Number of labels to generate per node").Default("1").IntVar(&c.labels)
+	c.nodeShutdowns.Flag("join-concurrency", "Max concurrent joins. Each auth server signs at most 10 host certs per role at once, so more than 10 per auth server mostly adds retries").Default("8").IntVar(&c.joinConcurrency)
+	c.nodeShutdowns.Flag("hold", "How long to hold steady state before sending goodbyes").Default("10m").DurationVar(&c.hold)
+	c.nodeShutdowns.Flag("stream-timeout", "Max time to wait for all control streams to come up").Default("2m").DurationVar(&c.streamTimeout)
+	c.nodeShutdowns.Flag("goodbye-timeout", "Max time to wait for all goodbyes to send").Default("5m").DurationVar(&c.goodbyeTimeout)
+	c.nodeShutdowns.Flag("skip-goodbye", "Drop the streams without sending a goodbye, as a control arm").BoolVar(&c.skipGoodbye)
 
 	c.watch = loadtest.Command("watch", "Monitor event stream").Hidden()
 	c.watch.Flag("kind", "Resource kind(s) to watch, e.g. --kind=node,user,role").StringVar(&c.kind)
@@ -104,6 +129,8 @@ func (c *LoadtestCommand) TryRun(ctx context.Context, cmd string, clientFunc com
 	switch cmd {
 	case c.nodeHeartbeats.FullCommand():
 		commandFunc = c.NodeHeartbeats
+	case c.nodeShutdowns.FullCommand():
+		commandFunc = c.NodeShutdowns
 	case c.watch.FullCommand():
 		commandFunc = c.Watch
 	case c.auditEvents.FullCommand():
