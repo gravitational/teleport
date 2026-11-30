@@ -1,0 +1,208 @@
+---
+title: "Identity Governance with Microsoft Entra ID"
+sidebar_label: "Microsoft Entra ID"
+sidebar_position: 4
+description: Shows how to sync users and groups from Microsoft Entra ID to Teleport and grant Entra ID groups standing or just-in-time access to infrastructure with Access Lists.
+tags:
+ - identity-governance
+ - azure
+ - how-to
+ - access-requests
+enterprise: Identity Governance
+page_type: how-to
+---
+
+This guide shows how to connect Microsoft Entra ID to Teleport and use Entra ID
+groups to govern access to your infrastructure. You will set up the Entra ID
+integration to sync users and groups, then use Access Lists to:
+
+- Give the members of one Entra ID group standing access to servers.
+- Let the members of another Entra ID group request just-in-time access to a
+  database, with approval from a third group.
+
+Entra ID admins keep managing people and groups in Entra ID. Teleport decides
+what each group can access, and who is accountable for it.
+
+<Admonition type="tip" title="Workshop environment">
+The [workshop environment](../workshop-environment.mdx) runs an Entra ID
+simulator at https://entra.localhost:10443.
+</Admonition>
+
+## How it works
+
+Entra ID integration has two parts:
+
+| | Description |
+|---|---|
+| SSO | Creates a SAML connector named `entra-id` so Entra ID users can log in to Teleport. |
+| User and group sync | Teleport pulls users, groups, and group members from the Microsoft Graph API on a regular basis. Users become Teleport users, and each group becomes an Access List whose membership mirrors Entra ID. |
+
+Entra ID doesn't push changes to Teleport. Changes made in Entra ID appear in
+Teleport after the next sync.
+
+```mermaid
+flowchart TB
+  subgraph entra["Microsoft Entra ID"]
+    eUsers["Users"]
+    eGroups["Groups"]
+  end
+
+  subgraph teleport["Teleport"]
+    conn["SSO connector: entra-id"]
+    tUsers["Teleport users<br/>role: requester"]
+    entraLists["Entra ID-synced Access Lists"]
+    standing["Standing Access List<br/>(access on login)"]
+    jit["Just-in-time Access List<br/>(access on request)"]
+  end
+
+  resources["Resources"]
+  
+  eUsers -- "SSO login" --> conn
+  conn -- "log in as" --> tUsers
+  eUsers -- "Graph API sync" --> tUsers
+  eGroups -- "Graph API sync" --> entraLists
+  tUsers -- "members of" --> entraLists
+  entraLists -- "nested member of" --> standing
+  entraLists -- "nested member of" --> jit
+  standing -- "grants access to" --> resources
+  jit -- "allows requesting access to" --> resources
+```
+
+Users who log in with the Entra ID connector get the preset `requester` role,
+which grants no standing access to resources. Entra ID-synced Access Lists
+don't grant any roles.
+
+To give an Entra ID group access to Teleport-protected infrastructure, you add
+its Entra ID-synced Access List as a member of an Access List that you create
+in Teleport.
+
+## Prerequisites
+
+- A Teleport Enterprise cluster with Identity Governance.
+- A Teleport user with the `editor` role.
+- A Microsoft Entra ID tenant where you have privileged administrator
+  permissions. The guided setup uses Teleport as an OIDC provider for the
+  Graph API, so Entra ID must be able to reach your Teleport Proxy Service.
+- At least one SSH server and one database enrolled in Teleport, with labels
+  you can select them by.
+- Two Entra ID groups to grant access to, and one group to approve requests.
+  This guide uses these groups:
+  - `admins`: gets standing access to servers and approves database access
+    requests.
+  - `readonly`: requests just-in-time access to the database.
+
+<Admonition type="note" title="Workshop environment">
+- Sign in to https://teleport.localhost:3080 with the default Duo login and
+  choose **Andrew Admin**. This user has the `editor` role.
+- The cluster has an SSH server and a PostgreSQL database, both labeled
+  `env: docker`.
+- The Entra ID simulator has three users, Andrew Admin, Randy Reviewer, and
+  Roger Requester, with `@entra.example.com` logins. Andrew and Randy are in
+  `admins`, and Roger is in `readonly`.
+</Admonition>
+
+## Step 1/4. Connect Entra ID to Teleport
+
+<Admonition type="note" title="Real Entra ID">
+The workshop environment runs a simulated Entra ID tenant. To configure a real
+tenant, you need to run the generated script presented by the guided flow in
+Azure Cloud Shell. It creates an enterprise application in Entra ID for SSO,
+grants it read access to the Graph API, and sets up Teleport as its OIDC provider.
+
+You can also configure Entra ID manually in the [Azure Portal](../../identity-governance/integrations/entra-id/setup/manual-installation.mdx)
+or [using Terraform](../../identity-governance/integrations/entra-id/setup/terraform.mdx).
+</Admonition>
+
+In the Teleport Web UI, go to **Add New** > **Integration** and select the
+**Microsoft Entra ID** tile. The guided flow walks you through the setup.
+
+### Default owners
+
+Keep the default integration name, `entra-id`, and choose default owners for
+the Access Lists that Teleport creates for Entra ID groups. See
+[Getting Started with the Entra ID Integration](../../identity-governance/integrations/entra-id/getting-started.mdx).
+
+Add `andrew.admin@duo.example.com` as a default owner.
+
+### Configure Entra ID
+
+Skip the script in the workshop environment as there is no real Azure tenant to
+configure. Use the **Tenant ID** and **Client ID** from the
+[simulator home page](https://entra.localhost:10443).
+
+At this point, Teleport imports Entra ID users and groups. When a user is added
+to an Entra ID group, Teleport adds them to the group's Entra ID-synced Access
+List on the next sync, and they get the access granted through it at their
+next login. When they leave the group, they are removed from the corresponding
+Access List as well.
+
+Teleport imports all Entra ID groups by default. In large tenants, use
+[group filters](../../identity-governance/integrations/entra-id/advanced-options.mdx#group-filters)
+to import only the groups you need.
+
+### Update default role
+
+By default, the Entra ID connector maps all users to the preset `requester` role
+that grants not standing access to resources but allows to see and request access
+to them. This provides reasonable out-of-the-box experience but may not be
+suitable for all use-cases.
+
+For this workshop, go to the [Auth Connectors](https://teleport.localhost:3080/web/sso)
+page and edit the `entra-id` connector to remove this default mapping. This way,
+users will only get the roles granted by Access Lists you create below.
+
+## Step 2/4. Grant standing access to an Entra ID group
+
+In this step you will give members of the `admins` Entra ID group access to
+your servers whenever they log in.
+
+Go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and follow the **Standing Access Guide** to create an Access List that grants
+access to selected resources.
+
+The workshop environment includes an SSH server labeled `env: docker`. Use it
+to grant access to the Entra ID `admins` group. If you also followed the Okta
+guide, the cluster has more than one Access List named `admins`. Pick the one
+synced from Entra ID.
+
+Members of the Entra ID group now inherit the list's access through nesting.
+The Entra ID-synced list stays managed by Entra ID.
+
+To verify, log in to Teleport via Entra ID connector as a member of the
+`admins` group, for example **Andrew Admin** in the workshop environment. The
+servers now appear in the resource list.
+
+## Step 3/4. Let an Entra ID group request just-in-time access
+
+In this step you will let members of the `readonly` Entra ID group request
+temporary access to a database with members of the `admins` group reviewing
+their requests.
+
+Go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and follow the **Just-in-Time Access Guide** to create an Access List that
+grants Access Request permissions to a database.
+
+Pick `readonly` Entra ID Access List as a list member and `admins` Entra ID
+Access List as list owner.
+
+## Step 4/4. Request and approve access
+
+Log in as a member of the `readonly` group via Entra ID connector, for example
+**Roger Requester**. The database appears in the resource list as a
+requestable resource. Submit an Access Request.
+
+Re-login as a member of the `admins` group and approve the request from the
+[Access Requests](https://teleport.localhost:3080/web/requests) page.
+
+Log in back as the requester, open the approved request and click **Assume
+Roles**. You can now connect to the database. The access ends when the request
+expires or the user's session ends.
+
+## Further reading
+
+- [Entra ID integration overview](../../identity-governance/integrations/entra-id/entra-id.mdx)
+- [Advanced Entra ID Integration Options](../../identity-governance/integrations/entra-id/advanced-options.mdx)
+- [Creating an Access List for Standing Access](../../identity-governance/access-lists/standing-access-list.mdx)
+- [Creating an Access List for Just-in-Time Access](../../identity-governance/access-lists/jit-access-list.mdx)
+- [Nested Access Lists](../../identity-governance/access-lists/nested-access-lists.mdx)
+- [Access Requests](../../identity-governance/access-requests/access-requests.mdx)

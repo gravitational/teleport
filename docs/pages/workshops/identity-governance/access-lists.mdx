@@ -1,0 +1,394 @@
+---
+title: "Granting Resource Access with Access Lists"
+sidebar_label: "Access Lists"
+sidebar_position: 2
+description: Shows how to grant standing access, just-in-time access, and existing roles with Access Lists.
+tags:
+ - identity-governance
+ - how-to
+ - access-requests
+ - privileged-access
+enterprise: Identity Governance
+page_type: how-to
+---
+
+This guide shows how to use Access Lists to grant access to the resources in
+your Teleport cluster. You will create three Access Lists:
+
+- A standing Access List that gives the members of an IdP group access to
+  servers whenever they log in.
+- A just-in-time Access List that lets the members of an IdP group request
+  temporary access to a database, with approval from another group.
+- A custom Access List that assigns an existing role to a user.
+
+<Admonition type="tip" title="Workshop environment">
+This guide uses the out-of-the-box setup of the [workshop environment](../workshop-environment.mdx).
+</Admonition>
+
+## How it works
+
+To simplify access configuration, Teleport provides guided flows to create the
+following types of Access Lists in the Web UI. Note that Access Lists can be
+created and managed via Terraform, CLI or API as well.
+
+* Standing Access List. Members get standing access to the selected resources. Teleport auto-creates the roles.
+* Just-in-Time Access List. Members get permission to request access to the selected resources, owners - to review the requests. Teleport auto-creates the roles.
+* Custom Access List. Members get the roles you grant explicitly.
+
+Members of an Access List can be users or other Access Lists. When you add an
+IdP group's Access List as a member, the group's members inherit the access
+through nesting, and the IdP keeps managing who is in the group.
+
+```mermaid
+flowchart TB
+  subgraph idp["IdP groups (SCIM Access Lists)"]
+    admins["admins<br/>Andrew, Randy"]
+    readonly["readonly<br/>Roger"]
+  end
+
+  standing["Standing Access List"]
+  jit["Just-in-Time Access List"]
+  custom["Custom Access List"]
+
+  server["SSH server"]
+  db["PostgreSQL database"]
+  audit["Audit log and<br/>session recordings"]
+
+  readonly -- "member of" --> standing
+  readonly -- "member of" --> jit
+  admins -- "owner of" --> jit
+  roger["Roger"] -- "member of" --> custom
+
+  standing -- "grants access to" --> server
+  jit -- "allows requesting access to" --> db
+  custom -- "grants auditor role for" --> audit
+```
+
+## Prerequisites
+
+- A Teleport Enterprise cluster with Identity Governance.
+- A Teleport user with the `editor` role.
+- An SSH server and a database enrolled in Teleport, with labels you can
+  select them by.
+- Access Lists for your IdP groups, for example from the
+  [Okta](okta.mdx), [Entra ID](entra-id.mdx), or [SCIM](scim.mdx)
+  integration. This guide uses two groups:
+  - `admins`: approves database Access Requests.
+  - `readonly`: gets standing access to servers and requests just-in-time
+    access to the database.
+
+<Admonition type="note" title="Workshop environment">
+- Sign in to `https://teleport.localhost:3080` with the default Duo login and
+  choose **Andrew Admin**. This user has the `editor` role.
+- The cluster has an SSH server and a PostgreSQL database, both labeled
+  `env: docker`.
+- The Duo simulator has three users, Andrew Admin, Randy Reviewer, and Roger
+  Requester, with `@duo.example.com` logins. Andrew and Randy are in `admins`,
+  and Roger is in `readonly`. The simulator pushes the groups to the SCIM
+  Access Lists `admins`, `readonly`, and `dba`.
+- Members of `readonly`, such as Roger, can see the SSH server but can't
+  connect to it.
+</Admonition>
+
+<Admonition type="tip" title="Infrastructure as code">
+At the end of each flow, you can choose to create Access Lists with Terraform
+instead of in web UI directly. You can see details on how to use Terraform with
+a Teleport cluster in the [Teleport Terraform provider](../../reference/infrastructure-as-code/terraform-provider/terraform-provider.mdx)
+docs.
+
+Terraform creates Access Lists of the "static" type which don't support periodic
+reviews.
+
+Each step below also shows equivalent Terraform configuration. To apply it,
+save the provider configuration as `main.tf` in an empty directory:
+
+```hcl
+terraform {
+  required_providers {
+    teleport = {
+      source  = "terraform.releases.teleport.dev/gravitational/teleport"
+      version = "~> 19.0"
+    }
+  }
+}
+
+# Credentials come from the environment variables that
+# `tctl terraform env` sets.
+provider "teleport" {
+  addr = "<Var name="teleport.localhost:3080" />"
+}
+```
+
+Sign in as **Andrew Admin**, get temporary credentials for the provider, and
+initialize the directory:
+
+```code
+$ tsh login --proxy=<Var name="teleport.localhost:3080" />
+$ eval "$(tctl terraform env)"
+$ terraform init
+```
+
+Then save each step's configuration in the same directory and run
+`terraform apply`.
+</Admonition>
+
+## Step 1/3. Grant standing access to servers
+
+In this step you will give the members of the `readonly` group access to your
+SSH servers whenever they log in.
+
+In the Teleport Web UI, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and follow the **Standing Access** guided flow to create an Access List that
+gives access to SSH servers matching `env: docker` labels. Pick `readonly`
+group as a member and `andrew.admin@duo.example.com` as the owner.
+
+Teleport creates a role that allows access to the matching SSH nodes and grants
+it to the Access List.
+
+<details>
+<summary>Terraform</summary>
+```hcl
+# Allows the root login on SSH servers labeled env: docker.
+resource "teleport_role" "readonly_server_access" {
+  version = "v7"
+  metadata = {
+    name = "readonly-server-access"
+  }
+  spec = {
+    allow = {
+      logins = ["root"]
+      node_labels = {
+        env = ["docker"]
+      }
+    }
+  }
+}
+
+resource "teleport_access_list" "readonly_server_access" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "readonly-server-access"
+    }
+  }
+  spec = {
+    type  = "static"
+    title = "Server access for readonly"
+    owners = [
+      {
+        name            = "<Var name="andrew.admin@duo.example.com" />"
+        membership_kind = 1 # user
+      }
+    ]
+    grants = {
+      roles = [teleport_role.readonly_server_access.metadata.name]
+    }
+  }
+}
+
+# The readonly SCIM Access List is a member, so the group's members inherit
+# the grants.
+resource "teleport_access_list_member" "readonly_server_access_readonly" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "readonly"
+    }
+  }
+  spec = {
+    access_list     = teleport_access_list.readonly_server_access.id
+    membership_kind = 2 # Access List
+  }
+}
+```
+
+</details>
+
+To verify, sign out and log in as **Roger Requester**. Access List grants apply
+at login. The SSH server now has a **Connect** button.
+
+## Step 2/3. Grant just-in-time access to a database
+
+In this step you will let the members of the `readonly` group request temporary
+access to the database, with the members of `admins` reviewing their requests.
+
+Sign in as **Andrew Admin**, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and follow the **Just-in-Time Access** guided flow to create an Access List
+that lets members request access to databases matching `env: docker` labels
+as the `postgres` database user. Pick `readonly` group as a member and
+`admins` group as the owner.
+
+Teleport creates three roles: one that grants access to the database, one that
+lets members request it, and one that lets owners review those requests.
+
+<details>
+<summary>Terraform</summary>
+```hcl
+# Grants access to databases labeled env: docker. Members get this role only
+# through an approved Access Request.
+resource "teleport_role" "readonly_db_access" {
+  version = "v7"
+  metadata = {
+    name = "readonly-db-access"
+  }
+  spec = {
+    allow = {
+      db_labels = {
+        env = ["docker"]
+      }
+      db_users = ["postgres"]
+      db_names = ["postgres"]
+    }
+  }
+}
+
+# Lets members request the access role.
+resource "teleport_role" "readonly_db_requester" {
+  version = "v7"
+  metadata = {
+    name = "readonly-db-requester"
+  }
+  spec = {
+    allow = {
+      request = {
+        search_as_roles = [teleport_role.readonly_db_access.metadata.name]
+      }
+    }
+  }
+}
+
+# Lets owners review requests for the access role.
+resource "teleport_role" "readonly_db_reviewer" {
+  version = "v7"
+  metadata = {
+    name = "readonly-db-reviewer"
+  }
+  spec = {
+    allow = {
+      review_requests = {
+        roles            = [teleport_role.readonly_db_access.metadata.name]
+        preview_as_roles = [teleport_role.readonly_db_access.metadata.name]
+      }
+    }
+  }
+}
+
+resource "teleport_access_list" "readonly_db_access" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "readonly-db-access"
+    }
+  }
+  spec = {
+    type  = "static"
+    title = "Database access for readonly"
+    # The admins SCIM Access List owns the list, so the group's members can
+    # review requests.
+    owners = [
+      {
+        name            = "admins"
+        membership_kind = 2 # Access List
+      }
+    ]
+    grants = {
+      roles = [teleport_role.readonly_db_requester.metadata.name]
+    }
+    owner_grants = {
+      roles = [teleport_role.readonly_db_reviewer.metadata.name]
+    }
+  }
+}
+
+resource "teleport_access_list_member" "readonly_db_access_readonly" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "readonly"
+    }
+  }
+  spec = {
+    access_list     = teleport_access_list.readonly_db_access.id
+    membership_kind = 2 # Access List
+  }
+}
+```
+
+</details>
+
+To verify:
+
+1. Log in as **Roger Requester** and submit an Access Request for the database.
+1. Log in as **Randy Reviewer** and approve the request on the [Access Requests](https://teleport.localhost:3080/web/requests) page.
+1. Log in as Roger again, open the approved request, and click **Assume
+   Roles**. You can now connect to the database. The access ends when the
+   request expires or the session ends.
+
+## Step 3/3. Assign an existing role with a custom Access List
+
+Use the Custom flow to create an Access List that grants roles that already exist.
+In this step you will give Roger the preset `auditor` role for a compliance
+review, so that Roger can read the audit log and session recordings.
+
+Sign in as **Andrew Admin**, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and click **Use Custom Form Instead** to create an Access List that grants the
+`auditor` role to its members. Pick `roger.requester@duo.example.com` as a
+member and `andrew.admin@duo.example.com` as the owner.
+
+<details>
+<summary>Terraform</summary>
+```hcl
+resource "teleport_access_list" "compliance_auditors" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "compliance-auditors"
+    }
+  }
+  spec = {
+    type  = "static"
+    title = "Compliance auditors"
+    owners = [
+      {
+        name            = "<Var name="andrew.admin@duo.example.com" />"
+        membership_kind = 1 # user
+      }
+    ]
+    # The preset auditor role already exists, so the list only grants it.
+    grants = {
+      roles = ["auditor"]
+    }
+  }
+}
+
+resource "teleport_access_list_member" "compliance_auditors_roger" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "roger.requester@duo.example.com"
+    }
+  }
+  spec = {
+    access_list     = teleport_access_list.compliance_auditors.id
+    membership_kind = 1 # user
+  }
+}
+```
+
+</details>
+
+To verify, log in as **Roger Requester**. The **Audit** section of the sidebar
+now shows the audit log and the session recordings.
+
+When the review is over, remove Roger from the list. Roger loses the `auditor`
+role at the next login. You can also add members to an Access List with a TTL
+so their membership automatically expires.
+
+## Further reading
+
+- [Creating an Access List for Standing Access](../../identity-governance/access-lists/standing-access-list.mdx)
+- [Creating an Access List for Just-in-Time Access](../../identity-governance/access-lists/jit-access-list.mdx)
+- [Creating a Custom Access List](../../identity-governance/access-lists/custom-access-list.mdx)
+- [Nested Access Lists](../../identity-governance/access-lists/nested-access-lists.mdx)
+- [Access Requests](../../identity-governance/access-requests/access-requests.mdx)
+- [Creating Access Lists with IaC](../../configuration/resource-guides/access-list.mdx)

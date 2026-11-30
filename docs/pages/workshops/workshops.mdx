@@ -1,0 +1,125 @@
+---
+title: Teleport Enablement Workshops
+sidebar_label: Enablement Workshops
+description: Provides enablement workshops for teams that design, demo, and deploy Teleport.
+template: "landing-page"
+tags:
+ - get-started
+page_type: landing
+---
+
+import LandingHero from '@site/src/components/Pages/Landing/LandingHero';
+import Integrations from "@site/src/components/Pages/Homepage/Integrations";
+
+import identityGovernanceImg from '@version/docs/img/identity-governance/identity-governance-hero.png';
+import identificationBadgeSvg from "@site/src/components/Icon/teleport-svg/identification-badge.svg";
+import oktaSvg from "@site/src/components/Icon/teleport-svg/okta.svg";
+import msEntraIdSvg from "@site/src/components/Icon/svg/ms-entra-id.svg";
+import listBulletsSvg from "@site/src/components/Icon/teleport-svg/list-bullets.svg";
+import verifySvg from "@site/src/components/Icon/teleport-svg/verify.svg";
+import mwiSvg from "@site/src/components/Icon/teleport-svg/mwi.svg";
+import linuxServersSvg from "@site/src/components/Icon/teleport-svg/linux-servers.svg";
+import dockerSvg from "@site/src/components/Icon/svg/docker.svg";
+
+<LandingHero
+  title="Enablement Workshops"
+  image={identityGovernanceImg}
+>
+  A set of guides that walk you through the core concepts of Teleport and
+  common usage scenarios.
+
+  - Covers how users, roles and Access Lists fit together with your IdP
+  - Explains how to manage access for your automated workloads
+  - Shows how to add new resources to your Teleport cluster
+
+  Includes a Docker Compose stack with preconfigured Teleport where you can
+  try the guides without a real IdP or access to production infrastructure.
+</LandingHero>
+
+<Integrations
+  title="Workshop Environment"
+  desktopColumnsCount={2}
+  noBackgroundColor={true}
+  integrations={[
+    {
+      title: "Set up the environment",
+      description: "Run a local Teleport cluster with simulated IdPs",
+      href: "./workshop-environment/",
+      iconColor: "#2496ED1A",
+      iconComponent: dockerSvg,
+    },
+  ]}
+/>
+
+<Integrations
+  title="Identity Governance"
+  desktopColumnsCount={2}
+  noBackgroundColor={true}
+  integrations={[
+    {
+      title: "Review core concepts",
+      description: "Users, roles, traits, and Access Lists, and how they fit together with your IdP",
+      href: "./identity-governance/core-concepts/",
+      iconColor: "#512FC91A",
+      iconComponent: identificationBadgeSvg,
+    },    
+    {
+      title: "Grant access with Access Lists",
+      description: "Grant just-in-time or standing resource access and existing roles using Access Lists",
+      href: "./identity-governance/access-lists/",
+      iconColor: "#512FC91A",
+      iconComponent: verifySvg,
+    },
+    {
+      title: "Integrate with Okta",
+      description: "SSO, SCIM, user sync, and app and group sync with Okta",
+      href: "./identity-governance/okta/",
+      iconColor: "#0000001A",
+      iconComponent: oktaSvg,
+    },
+    {
+      title: "Integrate with Microsoft Entra ID",
+      description: "SSO plus user and group sync from Entra ID",
+      href: "./identity-governance/entra-id/",
+      iconColor: "#0078D41A",
+      iconComponent: msEntraIdSvg,
+    },
+    {
+      title: "Integrate with other IdPs with SCIM",
+      description: "Provision users and group membership from any SCIM 2.0 provider",
+      href: "./identity-governance/scim/",
+      iconColor: "#512FC91A",
+      iconComponent: listBulletsSvg,
+    },
+  ]}
+/>
+
+<Integrations
+  title="Machine & Workload Identity"
+  desktopColumnsCount={2}
+  noBackgroundColor={true}
+  integrations={[
+    {
+      title: "Coming soon",
+      description: "Manage access for your automated workloads with short-lived identities instead of static secrets",
+      href: "./machine-workload-identity/",
+      iconColor: "#512FC91A",
+      iconComponent: mwiSvg,
+    },
+  ]}
+/>
+
+<Integrations
+  title="Enrolling Resources"
+  desktopColumnsCount={2}
+  noBackgroundColor={true}
+  integrations={[
+    {
+      title: "Coming soon",
+      description: "Add servers, databases, Kubernetes clusters, and applications to your Teleport cluster",
+      href: "./enroll-resources/",
+      iconColor: "#512FC91A",
+      iconComponent: linuxServersSvg,
+    },
+  ]}
+/>

@@ -1,0 +1,63 @@
+---
+title: "Integration with Your IdP"
+sidebar_label: Identity Governance
+sidebar_position: 2
+description: Explains how to configure SSO and bring users and groups from your identity provider into Teleport for Identity Governance.
+template: "landing-page"
+tags:
+ - identity-governance
+ - sso
+enterprise: Identity Governance
+page_type: landing
+---
+
+import LandingHero from '@site/src/components/Pages/Landing/LandingHero';
+
+import identityGovernanceImg from '@version/docs/img/identity-governance/identity-governance-hero.png';
+import identificationBadgeSvg from "@site/src/components/Icon/teleport-svg/identification-badge.svg";
+import oktaSvg from "@site/src/components/Icon/teleport-svg/okta.svg";
+import msEntraIdSvg from "@site/src/components/Icon/svg/ms-entra-id.svg";
+import listBulletsSvg from "@site/src/components/Icon/teleport-svg/list-bullets.svg";
+import verifySvg from "@site/src/components/Icon/teleport-svg/verify.svg";
+
+<LandingHero
+  title="Identity Governance"
+  image={identityGovernanceImg}
+  linksTitle="Guides"
+  linksColumnCount={2}
+  links={[
+    {
+      title: "Core Concepts",
+      description: "Users, roles, traits, and Access Lists, and how they fit together with your IdP.",
+      href: "./core-concepts/",
+      icon: identificationBadgeSvg,
+    },
+    {
+      title: "Access Lists",
+      description: "Grant just-in-time or standing resource access and existing roles using Access Lists.",
+      href: "./access-lists/",
+      icon: verifySvg,
+    },
+    {
+      title: "Okta",
+      description: "SSO, SCIM, user sync, and app and group sync with Okta.",
+      href: "./okta/",
+      icon: oktaSvg,
+    },
+    {
+      title: "Microsoft Entra ID",
+      description: "SSO plus user and group sync from Entra ID.",
+      href: "./entra-id/",
+      icon: msEntraIdSvg,
+    },
+    {
+      title: "SCIM",
+      description: "Provision users and group membership from any SCIM 2.0 provider.",
+      href: "./scim/",
+      icon: listBulletsSvg,
+    },
+  ]}
+>
+  Configure single sign-on (SSO) and bring users and groups from your IdP into
+  Teleport so that you can govern access to infrastructure with Access Lists.
+</LandingHero>
