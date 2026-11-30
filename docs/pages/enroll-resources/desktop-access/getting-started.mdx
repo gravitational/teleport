@@ -40,12 +40,14 @@ To complete the steps in this guide, verify your environment meets the following
 
 (!docs/pages/includes/edition-prereqs-tabs.mdx!)
 
-- A Linux server to run the Teleport Windows Desktop Service.
-  You can reuse an existing server running any other Teleport instance.
+- A Linux or Windows server to run the Teleport Windows Desktop Service.
+  On Linux, you can reuse an existing server running any other Teleport instance.
   However, you must generate a new invitation token to add the Windows Desktop Service
-  to an existing Teleport instance.
+  to an existing Teleport instance. On Windows, Teleport can only run the Windows
+  Desktop Service, so the host can't run other Teleport services.
 - A physical or virtual machine running Microsoft Windows with Remote Desktop enabled
-  and the RDP port (typically port 3389) open for inbound connections from the Linux server.
+  and the RDP port (typically port 3389) open for inbound connections from the
+  server running the Windows Desktop Service.
 - (!docs/pages/includes/tctl.mdx!)
 
 ## Step 1/4. Prepare Windows
@@ -126,7 +128,7 @@ Now that you have prepared the Windows computer to enroll in the cluster, the ne
 involve:
 
 - Generating an invitation token on your administrative workstation.
-- Configuring a Linux server to run the Windows Desktop Service.
+- Configuring a Linux or Windows server to run the Windows Desktop Service.
 
 To configure the Windows Desktop Service:
 
@@ -145,46 +147,87 @@ To configure the Windows Desktop Service:
    This token will expire in 60 minutes.
    ```
 
-1. Copy the token from your administrative workstation and paste it into a file on the
-Linux server where you want to run the Windows Desktop Service.
+1. Install Teleport and configure the Windows Desktop Service on the server
+   where you want to run it. The instructions depend on the operating system
+   of the server:
 
-   For example, create a file named `/tmp/token` on the Linux server and paste the token
-   into the file.
+   <Tabs>
+   <TabItem label="Linux server">
 
-1. Check whether Teleport is installed on the Linux server where you want to run the
-Windows Desktop Service by running the following command:
+   1. Copy the token from your administrative workstation and paste it into a
+      file on the Linux server. For example, create a file named `/tmp/token`
+      on the Linux server and paste the token into the file.
 
-   ```code
-   $ teleport version
-   ```
+   1. Check whether Teleport is installed on the Linux server by running the
+      following command:
 
-   If Teleport isn't installed on the Linux server, follow the appropriate [Installation
-instructions](../../installation/single-machine/linux.mdx) for your environment.
+      ```code
+      $ teleport version
+      ```
 
-1. Configure the `/etc/teleport.yaml` file on the Linux server with settings similar to the
-following for the Windows Desktop Service:
+      If Teleport isn't installed on the Linux server, follow the appropriate
+      [Installation instructions](../../installation/single-machine/linux.mdx)
+      for your environment.
 
+   1. Configure the `/etc/teleport.yaml` file on the Linux server with settings
+      similar to the following for the Windows Desktop Service:
 
-   ```yml
-   version: v3
-   teleport:
-     nodename: <Var name="windows.teleport.example.com" />
-     proxy_server: <Var name="teleport.example.com" />:443
-     auth_token: "/tmp/token"
-   windows_desktop_service:
-     enabled: true
-     static_hosts:
-     - name: host1
-       ad: false
-       addr: 192.0.2.156
+      ```yml
+      version: v3
+      teleport:
+        nodename: <Var name="windows.teleport.example.com" />
+        proxy_server: <Var name="teleport.example.com" />:443
+        auth_token: "/tmp/token"
+      windows_desktop_service:
+        enabled: true
+        static_hosts:
+        - name: host1
+          ad: false
+          addr: 192.0.2.156
 
-   auth_service:
-     enabled: false
-   proxy_service:
-     enabled: false
-   ssh_service:
-     enabled: false
-   ```
+      auth_service:
+        enabled: false
+      proxy_service:
+        enabled: false
+      ssh_service:
+        enabled: false
+      ```
+
+   </TabItem>
+   <TabItem label="Windows server">
+
+   (!docs/pages/includes/desktop-access/install-windows-host.mdx!)
+
+      Configure `C:\Program Files\Teleport\teleport.yaml` with settings
+      similar to the following for the Windows Desktop Service, assigning
+      <Var name="token" /> to the token you generated:
+
+      ```yml
+      version: v3
+      teleport:
+        nodename: <Var name="windows.teleport.example.com" />
+        data_dir: 'C:\Program Files\Teleport\data'
+        proxy_server: <Var name="teleport.example.com" />:443
+        join_params:
+          method: token
+          token_name: <Var name="token" />
+      windows_desktop_service:
+        enabled: true
+        static_hosts:
+        - name: host1
+          ad: false
+          addr: 192.0.2.156
+
+      auth_service:
+        enabled: false
+      proxy_service:
+        enabled: false
+      ssh_service:
+        enabled: false
+      ```
+
+   </TabItem>
+   </Tabs>
 
    In this file:
 
@@ -245,28 +288,35 @@ following for the Windows Desktop Service:
    For more information about using labels and roles, see [Configure Windows-specific
    role permissions](./rbac.mdx).
 
-1. (!docs/pages/includes/start-teleport.mdx service="the Teleport Windows Desktop Service"!)
+1. Start the Windows Desktop Service:
+
+   <Tabs>
+   <TabItem label="Linux server">
+
+   (!docs/pages/includes/start-teleport.mdx service="the Teleport Windows Desktop Service"!)
+
+   </TabItem>
+   <TabItem label="Windows server">
+
+   (!docs/pages/includes/desktop-access/start-windows-host.mdx!)
+
+   </TabItem>
+   </Tabs>
 
 <Checkpoint
   title="Verify the Windows Desktop Service is running"
   description="Confirm that the Teleport Windows Desktop Service has started and connected to your cluster."
 >
   Here are some troubleshooting tips:
-  - Check the service status on the Linux server:
-
-    ```code
-    $ systemctl status teleport
-    ```
-
-  - Review logs for connection errors:
-
-    ```code
-    $ sudo journalctl -u teleport
-    ```
-
+  - Check the service status. On a Linux server, run `systemctl status teleport`.
+    On a Windows server, run `Get-Service Teleport, TeleportUpdater` in PowerShell.
+  - Review logs for connection errors. On a Linux server, run
+    `sudo journalctl -u teleport`. On a Windows server, review the log file
+    configured in `teleport.log.output`, and the `Teleport` Windows Event Log
+    for errors reported by `teleport-update`.
   - Verify the token hasn't expired (tokens are valid for 30 minutes by default).
-
-  - Ensure the Linux server can reach the Teleport Proxy Service.
+  - Ensure the server running the Windows Desktop Service can reach the
+    Teleport Proxy Service.
 
 </Checkpoint>
 
@@ -315,7 +365,7 @@ To configure a role for desktop access:
 
 ## Step 4/4. Connect
 
-Now that you have configured a Linux server to run the Windows Desktop Service and
+Now that you have configured a server to run the Windows Desktop Service and
 created a role to allow a Teleport user to connect to Microsoft Windows with a local
 Windows login, you can use the Teleport user assigned the `windows-desktop-admins` role
 to connect to Windows desktops from the Teleport Web UI.
@@ -349,16 +399,11 @@ Windows login to use for the connection.
   Here are some troubleshooting tips:
 
   - Ensure your Teleport user is assigned the `windows-desktop-admins` role (or equivalent role with desktop permissions).
-
   - Verify the Windows login you selected exists on the Windows computer.
-
-  - Check that RDP port 3389 is open between the Linux server running the Desktop Service and the Windows host.
-
-  - If the connection fails, review the Windows Desktop Service logs on the Linux server:
-
-    ```code
-    $ sudo journalctl -u teleport
-    ```
+  - Check that RDP port 3389 is open between the server running the Desktop Service and the Windows host.
+  - If the connection fails, review the Windows Desktop Service logs. On a Linux
+    server, run `sudo journalctl -u teleport`. On a Windows server, review the
+    log file configured in `teleport.log.output`.
 
 </Checkpoint>
 

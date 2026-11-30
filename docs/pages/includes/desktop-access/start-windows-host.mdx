@@ -1,0 +1,29 @@
+On the Windows host, run the following command in PowerShell as Administrator.
+The updater reads the Proxy Service address from `teleport.proxy_server` in `teleport.yaml`.
+
+```code
+$ teleport-update.exe enable
+```
+
+This command downloads the Teleport version advertised by your cluster,
+creates the `Teleport` Windows service, which runs the Windows Desktop Service,
+and the `TeleportUpdater` Windows service, which keeps Teleport up to date.
+Both services start automatically when the host boots.
+
+Check the status of both services:
+
+```code
+$ Get-Service Teleport, TeleportUpdater
+```
+
+The `TeleportUpdater` service writes its logs to the `Teleport` Windows Event
+Log under the `teleport-update` source. To view recent entries:
+
+```code
+$ Get-WinEvent -FilterHashtable @{LogName='Teleport'; ProviderName='teleport-update'} -MaxEvents 20
+```
+
+To write the logs of the Windows Desktop Service to a file, set the
+`teleport.log.output` field in `C:\Program Files\Teleport\teleport.yaml` to a
+file path, such as `C:\Program Files\Teleport\data\teleport.log`, then restart
+the service with `Restart-Service Teleport`.

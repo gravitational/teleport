@@ -1,0 +1,39 @@
+The only supported way to install the Teleport Windows Desktop Service on a
+Windows host is to install the Teleport Updater MSI package and then run
+`teleport-update enable`. The `teleport-update` tool downloads the Teleport
+version advertised by your cluster, registers Teleport as a Windows service,
+and keeps it up to date using [Managed
+Updates](../../upgrading/agent-managed-updates/agent-managed-updates.mdx).
+
+On Windows, Teleport can only run the Windows Desktop Service. Teleport fails
+to start if any other service is enabled in its configuration file.
+
+Run the following commands in **PowerShell as Administrator** on the Windows
+host that will run the Windows Desktop Service:
+
+1. Download the Teleport Updater MSI package:
+
+   ```code
+   $ [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+   $ Invoke-WebRequest -UseBasicParsing -OutFile teleport-update.msi -Uri https://cdn.teleport.dev/teleport-update-v(=teleport.version=)-windows-amd64.msi
+   ```
+
+1. Install the package. You can also double-click the downloaded file to
+   run the installer interactively:
+
+   ```code
+   $ msiexec.exe /i teleport-update.msi /qn
+   ```
+
+   The installer places `teleport-update.exe` and a sample configuration file,
+   `teleport.yaml.sample`, in `C:\Program Files\Teleport` and adds that
+   directory to the system `PATH`. Open a new PowerShell window as
+   Administrator so that the updated `PATH` takes effect.
+
+1. Create the Teleport configuration file at `C:\Program Files\Teleport\teleport.yaml`. You can use
+   `C:\Program Files\Teleport\teleport.yaml.sample` as a starting point.
+
+   You must create the configuration file **before** you run
+   `teleport-update enable`. If the configuration file does not exist,
+   `teleport-update` registers the `Teleport` Windows service as disabled and
+   does not start it.

@@ -1,7 +1,7 @@
 ---
 title: Installing Teleport on Windows
 sidebar_label: Windows
-description: How to install Teleport's client tools (tsh, tctl, tbot) and Teleport Connect on Windows.
+description: How to install Teleport on Windows.
 tags:
 - reference
 - platform-wide
@@ -15,14 +15,98 @@ For an overview of Teleport installation methods and supported platforms, see
 ## Operating system support
 | Operating System | `teleport` Daemon | `tctl` Admin Tool | `tsh` and Teleport Connect User Clients [1] | Web UI (via the browser) | `tbot` Daemon |
 | - | - | - | - | - | - |
-| Windows 10+ (rev. 1607) \[2] | no | yes | yes | yes | yes |
+| Windows 10+ (rev. 1607) \[2] | yes \[3] | yes | yes | yes | yes |
 
 \[1] *`tsh` is a Command Line Interface (CLI) client and Teleport Connect is a Graphical User Interface (GUI) desktop client. See [Using Teleport Connect](../../connect-your-client/teleport-clients/teleport-connect.mdx) for usage and installation*.
 
-\[2] *Teleport server does not run on Windows yet, but `tsh`, `tbot`, `tctl`, and Teleport Connect (the Teleport desktop clients) support most features on Windows 10 and later.*
+\[2] *`tsh`, `tbot`, `tctl`, and Teleport Connect (the Teleport desktop clients) support most features on Windows 10 and later.*
+
+\[3] *On Windows, the `teleport` daemon can only run the [Windows Desktop
+Service](../../enroll-resources/desktop-access/introduction.mdx). To run the
+Auth Service, Proxy Service, or any other Teleport Agent service, use a
+[Linux](./linux.mdx) host.
+The `teleport` daemon is only available on `amd64` and must be installed with
+the Teleport Updater MSI package, as described in [Installing the Windows
+Desktop Service](#installing-the-windows-desktop-service).*
 
 (!docs/pages/includes/client-cluster-compatibility.mdx!)
 
 ## Installing Teleport CLI tooling
 
 (!docs/pages/includes/install-windows.mdx!)
+
+## Installing the Windows Desktop Service
+
+The Windows Desktop Service can run on Linux or Windows. For Linux, follow the
+**Linux server** tab in [Configure the Windows Desktop Service](../../enroll-resources/desktop-access/getting-started.mdx#step-24-configure-the-windows-desktop-service).
+
+### Deployment guidance
+
+Run one Windows Desktop Service per group of desktops it can reach, whether
+the service runs on Linux or Windows. In Active Directory deployments, the
+service can discover and connect to multiple desktops centrally.
+
+Without Active Directory, install the Teleport Windows Authentication Package
+separately on each desktop and list the desktops under `static_hosts` on the
+shared service. To connect over RDP to the Windows host running the service,
+add an entry with the address `localhost` under `static_hosts`.
+
+### Prerequisites
+
+- A Windows host running on `amd64` with network access to your Teleport
+  Proxy Service and to the Windows desktops you want to protect.
+- Administrator access to the Windows host.
+- A join token for the Windows Desktop Service. You can create one with
+  `tctl tokens add --type=windowsdesktop`.
+
+### Step 1/2. Install the Teleport Updater
+
+(!docs/pages/includes/desktop-access/install-windows-host.mdx!)
+
+   For example, the following configuration enables the Windows Desktop
+   Service and joins the cluster with a token, assigning
+   <Var name="teleport.example.com" /> to the address of your Teleport Proxy
+   Service and <Var name="token" /> to your join token:
+
+   ```yaml
+   version: v3
+   teleport:
+     data_dir: 'C:\Program Files\Teleport\data'
+     proxy_server: <Var name="teleport.example.com" />:443
+     join_params:
+       method: token
+       token_name: <Var name="token" />
+   ssh_service:
+     enabled: false
+   auth_service:
+     enabled: false
+   proxy_service:
+     enabled: false
+   windows_desktop_service:
+     enabled: true
+   ```
+
+   See the [Desktop Configuration
+   Reference](../../enroll-resources/desktop-access/reference/configuration.mdx)
+   for all available `windows_desktop_service` settings, and the [local
+   users](../../enroll-resources/desktop-access/getting-started.mdx) or [Active
+   Directory](../../enroll-resources/desktop-access/active-directory.mdx)
+   guides for complete examples.
+
+### Step 2/2. Enable Teleport
+
+(!docs/pages/includes/desktop-access/start-windows-host.mdx!)
+
+### Uninstalling the Windows Desktop Service
+
+To remove the Teleport installation managed by `teleport-update`, including the
+`Teleport` and `TeleportUpdater` Windows services, run the following command in
+PowerShell as Administrator. The `--force` flag is required on Windows because
+there is no packaged installation of Teleport to fall back to:
+
+```code
+$ teleport-update uninstall --force
+```
+
+The Teleport configuration file and data directory are preserved. You can then
+uninstall the **Teleport Updater** package from **Settings** > **Apps**.

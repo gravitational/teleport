@@ -33,6 +33,13 @@ Windows Desktop Service typically makes an outbound connection to the Teleport
 Proxy Service and maintains a reverse tunnel that is used to power remote
 desktop sessions.
 
+You can run the Windows Desktop Service on a Linux host or on a Windows host.
+On Windows, install it with the Teleport Updater MSI package, as described in
+[Installing Teleport on
+Windows](../../installation/single-machine/windows.mdx#installing-the-windows-desktop-service).
+A Windows host can only run the Windows Desktop Service, not other Teleport
+services.
+
 Since the only external networking requirement is a single outbound connection
 to the Teleport Proxy Service, you are free to deploy as many Desktop Service
 instances in as many different network segments as you need

@@ -46,8 +46,10 @@ following components to be synchronized:
 - the target Windows hosts
 
 We recommend using NTP on these systems to ensure that the system clock remains
-accurate. On Linux systems running systemd, you can verify the system clock
-settings with the following command:
+accurate. On Windows systems, including Windows servers that run the Windows
+Desktop Service, you can verify the time synchronization status with
+`w32tm /query /status`. On Linux systems running systemd, you can verify the
+system clock settings with the following command:
 
 ```code
 $ timedatectl
@@ -235,7 +237,7 @@ connections](./active-directory.mdx#allow-remote-desktop-connections)
 in the group policy object you have configured for Teleport connections.
 
 If that does not help, check if the target host is online and try to `ping` it
-from the Linux server that runs `windows_desktop_service`. If the host is
+from the Linux or Windows server that runs `windows_desktop_service`. If the host is
 online but not reachable, there is some other networking barrier in the way,
 specific to your infrastructure.
 

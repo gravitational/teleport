@@ -24,8 +24,9 @@ To complete the steps in this guide, verify your environment meets the following
 
 (!docs/pages/includes/edition-prereqs-tabs.mdx!)
 
-- A Linux server to run the Teleport Windows Desktop Service.
-  You can use an existing server that runs the Teleport Agent for other resources.
+- A Linux or Windows server to run the Teleport Windows Desktop Service.
+  On Linux, you can use an existing server that runs the Teleport Agent for other
+  resources. On Windows, Teleport can only run the Windows Desktop Service.
 - An Active Directory domain that is configured for LDAPS. Because Teleport requires an
   encrypted LDAP connection, you should verify that your domain uses Active Directory
   Certificate Services or a non-Microsoft certification authority (CA) to issue LDAPS
@@ -523,10 +524,6 @@ To export a CA certificate:
 
 To configure Teleport to protect access to Windows desktops:
 
-1. Install Teleport on the Linux host that will run the Teleport Windows Desktop Service:
-
-   (!docs/pages/includes/install-linux.mdx!)
-
 1. Sign in to your Teleport cluster from your administrative workstation.
 
 1. Generate an invitation token for the cluster with the following command:
@@ -535,43 +532,100 @@ To configure Teleport to protect access to Windows desktops:
    $ tctl tokens add --type=windowsdesktop
    ```
 
-1. Copy the invitation token to a file on the Linux host that will run the Windows Desktop
-   Service.
+1. Install Teleport and configure the Windows Desktop Service on the server
+   where you want to run it. The instructions depend on the operating system
+   of the server:
 
-1. Add the configuration for the Windows Desktop Service to the `/etc/teleport.yaml`
-   on the Linux host.
+   <Tabs>
+   <TabItem label="Linux server">
 
-   The `/etc/teleport.yaml` should include configuration settings similar to the following:
+   1. Install Teleport on the Linux host:
 
-   ```yaml
-   version: v3
-   teleport:
-     auth_token: "path/to/token"
-     proxy_server: <Var name="teleport.example.com"/> # replace with your proxy address
-   windows_desktop_service:
-     enabled: true
-     ldap:
-       # Address (including port) of an LDAP server.
-       # Can be omitted if `locate_server` is enabled.
-       # LDAPS port is 636 by default (example.com:636)
-       addr: "$LDAP_SERVER_ADDRESS"
-       domain: "$LDAP_DOMAIN_NAME"
-       username: "$LDAP_USERNAME"
-       sid: "$LDAP_USER_SID"
-       # Contents of the LDAP server certificate you exported.
-       ldap_ca_cert: |
-         -----BEGIN CERTIFICATE-----
-         ...
-         -----END CERTIFICATE-----
-     discovery_configs:
-       - base_dn: "*"
-   auth_service:
-     enabled: false
-   proxy_service:
-     enabled: false
-   ssh_service:
-     enabled: false
-   ```
+      (!docs/pages/includes/install-linux.mdx!)
+
+   1. Copy the invitation token to a file on the Linux host.
+
+   1. Add the configuration for the Windows Desktop Service to
+      `/etc/teleport.yaml` on the Linux host. The file should include
+      configuration settings similar to the following:
+
+      ```yaml
+      version: v3
+      teleport:
+        auth_token: "path/to/token"
+        proxy_server: <Var name="teleport.example.com"/> # replace with your proxy address
+      windows_desktop_service:
+        enabled: true
+        ldap:
+          # Address (including port) of an LDAP server.
+          # Can be omitted if `locate_server` is enabled.
+          # LDAPS port is 636 by default (example.com:636)
+          addr: "$LDAP_SERVER_ADDRESS"
+          domain: "$LDAP_DOMAIN_NAME"
+          username: "$LDAP_USERNAME"
+          sid: "$LDAP_USER_SID"
+          # Contents of the LDAP server certificate you exported.
+          ldap_ca_cert: |
+            -----BEGIN CERTIFICATE-----
+            ...
+            -----END CERTIFICATE-----
+        discovery_configs:
+          - base_dn: "*"
+      auth_service:
+        enabled: false
+      proxy_service:
+        enabled: false
+      ssh_service:
+        enabled: false
+      ```
+
+   </TabItem>
+   <TabItem label="Windows server">
+
+   (!docs/pages/includes/desktop-access/install-windows-host.mdx!)
+
+      Configure `C:\Program Files\Teleport\teleport.yaml` with settings
+      similar to the following, assigning <Var name="token" /> to the
+      invitation token you generated. Replace <Var name="teleport.example.com:443"/> with you proxy server address,
+      <Var name="ldap.example.com:636" /> with your LDAP server address including
+      the port, <Var name="example.com" /> with your Active Directory domain, and the <Var name="ldap-service-account" />
+      and <Var name="ldap-service-account-sid" /> with username and SID of your LDAP service account.
+
+      ```yaml
+      version: v3
+      teleport:
+        data_dir: 'C:\Program Files\Teleport\data'
+        proxy_server: <Var name="teleport.example.com:443"/>
+        join_params:
+          method: token
+          token_name: <Var name="token" />
+      windows_desktop_service:
+        enabled: true
+        ldap:
+          # Address (including port) of an LDAP server.
+          # Can be omitted if `locate_server` is enabled.
+          # LDAPS port is 636 by default (example.com:636)
+          addr: "<Var name="ldap.example.com:636" />"
+          domain: "<Var name="example.com" />"
+          username: "<Var name="ldap-service-account" />"
+          sid: "<Var name="ldap-service-account-sid" />"
+          # Contents of the LDAP server certificate you exported.
+          ldap_ca_cert: |
+            -----BEGIN CERTIFICATE-----
+            ...
+            -----END CERTIFICATE-----
+        discovery_configs:
+          - base_dn: "*"
+      auth_service:
+        enabled: false
+      proxy_service:
+        enabled: false
+      ssh_service:
+        enabled: false
+      ```
+
+   </TabItem>
+   </Tabs>
 
    For a detailed description of the configuration fields, see
    [Desktop Configuration Reference](reference/configuration.mdx).
@@ -617,35 +671,38 @@ To configure Teleport to protect access to Windows desktops:
    ```
    </details>
 
-1. (!docs/pages/includes/start-teleport.mdx service="the Teleport Desktop Service"!)
+1. Start the Windows Desktop Service:
+
+   <Tabs>
+   <TabItem label="Linux server">
+
+   (!docs/pages/includes/start-teleport.mdx service="the Teleport Desktop Service"!)
+
+   </TabItem>
+   <TabItem label="Windows server">
+
+   (!docs/pages/includes/desktop-access/start-windows-host.mdx!)
+
+   </TabItem>
+   </Tabs>
 
 <Checkpoint
   title="Verify the Windows Desktop Service is running"
   description="Confirm that the Teleport Windows Desktop Service has started and connected to your cluster."
 >
   Here are some troubleshooting tips:
-  - Check the service status on the Linux server:
-
-    ```code
-    $ systemctl status teleport
-    ```
-
-  - Review logs for connection errors:
-
-    ```code
-    $ sudo journalctl -u teleport
-    ```
-
+  - Check the service status. On a Linux server, run `systemctl status teleport`.
+    On a Windows server, run `Get-Service Teleport, TeleportUpdater` in PowerShell.
+  - Review logs for connection errors. On a Linux server, run
+    `sudo journalctl -u teleport`. On a Windows server, review the log file
+    configured in `teleport.log.output`, and the `Teleport` Windows Event Log
+    for errors reported by `teleport-update`.
   - Verify the token hasn't expired (tokens are valid for 30 minutes by default).
-
-  - Ensure the Linux server can reach the Teleport Proxy and the LDAP server on port 636.
-
-  - Test LDAP connectivity:
-
-    ```code
-    $ nc -vz $LDAP_SERVER 636
-    ```
-
+  - Ensure the server running the Windows Desktop Service can reach the Teleport
+    Proxy and the LDAP server on port 636.
+  - Test LDAP connectivity. On a Linux server, run `nc -vz $LDAP_SERVER 636`.
+    On a Windows server, run `Test-NetConnection $LDAP_SERVER -Port 636` in
+    PowerShell.
   - Verify the `ldap_ca_cert` value contains a valid PEM-formatted certificate.
 
 </Checkpoint>
@@ -680,7 +737,7 @@ To create a role for accessing Windows desktops:
 
 1. (!docs/pages/includes/add-role-to-user.mdx role="windows-desktop-admins"!)
 
-   Now that you have a Linux host running the Windows Desktop Service and
+   Now that you have a host running the Windows Desktop Service and
    a role that allows Teleport users to connect to Windows computers, you can
    use the Teleport user assigned the `windows-desktop-admins` role
    to connect to Windows desktops from the Teleport Web UI.
@@ -712,14 +769,10 @@ To connect to a Windows desktop:
   Here are some troubleshooting tips:
 
   - Check that the desktop appears in the Teleport Web UI under **Resources > Desktops**.
-
   - Ensure your Teleport user is assigned the `windows-desktop-admins` role or a role with the same permissions.
-
-  - Review the Windows Desktop Service logs:
-
-    ```code
-    $ sudo journalctl -u teleport
-    ```
+  - Review the Windows Desktop Service logs. On a Linux server, run
+    `sudo journalctl -u teleport`. On a Windows server, review the log file
+    configured in `teleport.log.output`.
 
 </Checkpoint>
 
@@ -1054,6 +1107,18 @@ This will open a text editor where you can insert an override for the environmen
 [Service]
 Environment="TELEPORT_ENABLE_RDP_NLA=yes"
 ```
+
+If you're running Teleport on a Windows server, set the environment variable on
+the `Teleport` Windows service and restart the service by running the following
+commands in PowerShell as Administrator:
+
+```code
+$ Set-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Services\Teleport -Name Environment -Type MultiString -Value 'TELEPORT_ENABLE_RDP_NLA=yes'
+$ Restart-Service Teleport
+```
+
+`teleport-update` does not modify the environment of an existing `Teleport`
+service, so this setting persists across updates.
 
 Note that NLA is only supported when connecting to hosts that are part of an
 Active Directory domain. Teleport will not perform NLA when connecting to hosts
