@@ -1,5 +1,24 @@
 # Changelog
 
+## 19.0.2 (11/30/26)
+
+* Fixed a race in Entra ID user sync which could prevent user resource to be updated in a single sync cycle.
+* Terraform: Improve error message for missing "teleport.dev/origin" label.
+* Fixed Terraform plan inconsistencies when the config explicitly set fields to a value that will be replaced by Teleport. Terraform now validates the config and provides an error message describing the ambiguous value.
+* Node heartbeats are now removed when an agent shuts down gracefully, instead of remaining until they expire.
+* Reverted an accidental change in the teleport OCI signature that prevented `teleport-kube-agent-updater` from validating image signature and updating to recent versions. Teleport OCIs are now signed using both modern and legacy cosign formats. Existing releases will be re-signed using the legacy cosign format to guarantee backward compatibility. Legacy signatures are not published in Rekor.
+* Fixed a goroutine leak with Kerberos keytab database connections.
+* SCIM: Align Access Denied Rate Limiter and harden SCIM Audit Log.
+* Collapsed overflowing Access List role and trait labels behind a tooltip.
+* Added support for accessing HTTP and LLM applications with the certificate from `tsh login` or a Machine & Workload Identity `identity` output, without running `tsh apps login` or issuing a certificate for each application. The Proxy Service and the Application Service must both run this version.
+* Per-request "Round trip completed" log messages from the Proxy and the Application, Kubernetes, MCP and Git services are now logged at TRACE instead of INFO.
+* Added the `access_graph.alert.created` audit event, which records Identity Activity Center alerts in the audit log so they can be exported to SIEMs.
+* Added a new `okta-integration` Terraform module for configuring the Okta side of the Teleport Okta integration.
+* Enable scoped MCP app access.
+* Fix client-side panic when interacting with a "device" with missing spec.
+* Fixed inclusion of `trace_id`/`span_id` attributes in JSON-formatted log messages.
+* Introduce new prometheus metrics: `teleport_cache_reset_total` and `teleport_backend_watcher_closed_total`.
+
 ## 19.0.1 (11/23/26)
 
 * Improved the error messages shown and logged when a login fails because Teleport could not create the web session, for example, because the backend is slow or unavailable.
@@ -285,4 +304,3 @@ Security through Identity Activity Center and the new Identity Security CLI.
 
 The Access Monitoring UI will be removed in a future 19.x release, and the tctl
 commands and backend will be removed in Teleport v20.
-
