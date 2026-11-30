@@ -1556,9 +1556,11 @@ open2opaque: OPEN2OPAQUE_PACKAGES ?= ./...
 open2opaque:
 	$(OPEN2OPAQUE) rewrite -levels=red $(OPEN2OPAQUE_PACKAGES)
 
+# Uses the gci settings from .golangci.yml, so import grouping matches CI.
+# gci alone is enough to sort and group imports, and fast.
 .PHONY: fix-imports/host
 fix-imports/host:
-	$(GCI) write -s standard -s default  -s 'prefix(github.com/gravitational/teleport)' -s 'prefix(github.com/gravitational/teleport/integrations/terraform,github.com/gravitational/teleport/integrations/event-handler)' --skip-generated .
+	golangci-lint fmt -c .golangci.yml --enable gci
 
 lint-build-tooling: GO_LINT_FLAGS ?=
 lint-build-tooling:

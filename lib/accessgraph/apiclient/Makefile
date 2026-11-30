@@ -10,6 +10,4 @@ rewrite-generated:
 # The repo-wide fix-imports skips generated files; we run gci ourselves on the rewriter's output.
 .PHONY: fix-imports
 fix-imports:
-	$(GCI) write -s standard -s default \
-		-s 'prefix(github.com/gravitational/teleport)' \
-		$(GENERATED_FILES)
+	golangci-lint fmt -c .golangci-generated.yml $(GENERATED_FILES)

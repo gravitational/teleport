@@ -1,0 +1,14 @@
+# Used by `make fix-imports` to format the generated *.gen.go files.
+# Keep the gci sections in sync with the root .golangci.yml.
+version: "2"
+formatters:
+  enable:
+    - gci
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/gravitational/teleport)
+  exclusions:
+    generated: disable

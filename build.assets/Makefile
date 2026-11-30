@@ -358,7 +358,7 @@ grpc: grpcbox
 protos-up-to-date: grpcbox
 	$(GRPCBOX_RUN) make protos-up-to-date/host
 
-# fix-imports runs GCI to sort and re-order Go imports in a deterministic way.
+# fix-imports runs golangci-lint's gci to sort and re-order Go imports in a deterministic way.
 .PHONY: fix-imports
 fix-imports: buildbox
 	docker run \
