@@ -352,22 +352,15 @@ func (a *Server) DeleteTrustedCluster(ctx context.Context, name string) error {
 }
 
 func (a *Server) establishTrust(ctx context.Context, trustedCluster types.TrustedCluster, validateName bool) ([]types.CertAuthority, error) {
-	var localCertAuthorities []types.CertAuthority
-
 	domainName, err := a.GetDomainName()
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
 
 	// get a list of certificate authorities for this auth server
-	allLocalCAs, err := a.GetCertAuthorities(ctx, types.HostCA, false)
+	localCertAuthorities, err := a.getLocalDefaultCAs(ctx, domainName, types.HostCA)
 	if err != nil {
 		return nil, trace.Wrap(err)
-	}
-	for _, lca := range allLocalCAs {
-		if lca.GetClusterName() == domainName {
-			localCertAuthorities = append(localCertAuthorities, lca)
-		}
 	}
 
 	// Validate cluster names before establishing trust to avoid unnecessarily
@@ -425,6 +418,26 @@ func (a *Server) establishTrust(ctx context.Context, trustedCluster types.Truste
 	}
 
 	return validateResponse.CAs, nil
+}
+
+// getLocalDefaultCAs returns all CAs for the cluster matching the type that are also default CAs.
+func (a *Server) getLocalDefaultCAs(ctx context.Context, clusterName string, caType types.CertAuthType) ([]types.CertAuthority, error) {
+	var localCertAuthorities []types.CertAuthority
+
+	// get a list of certificate authorities for this auth server
+	allLocalCAs, err := a.GetCertAuthorities(ctx, caType, false)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	for _, lca := range allLocalCAs {
+		if lca.GetClusterName() != clusterName || lca.GetID().IsAdditional() {
+			continue
+		}
+
+		localCertAuthorities = append(localCertAuthorities, lca)
+	}
+
+	return localCertAuthorities, nil
 }
 
 // DeleteRemoteCluster deletes remote cluster resource, all certificate authorities
