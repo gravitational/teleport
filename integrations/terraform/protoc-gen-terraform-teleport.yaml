@@ -602,6 +602,8 @@ validators:
     - MustTimeBeInFuture()
   AppV3.Version:
     - UseVersionBetween(3,3)
+  AppV3.Metadata.Labels:
+    - UseMapKeysPresentValidator("teleport.dev/origin")
   AuthPreferenceV2.Version:
     - UseVersionBetween(2,2)
   AuthPreferenceV2.Metadata.Labels:
@@ -618,6 +620,8 @@ validators:
     - UseVersionBetween(3,3)
   KubernetesClusterV3.Version:
     - UseVersionBetween(3,3)
+  KubernetesClusterV3.Metadata.Labels:
+    - UseMapKeysPresentValidator("teleport.dev/origin")
   LockV2.Version:
     - UseVersionBetween(2,2)
   OIDCConnectorV3.Version:

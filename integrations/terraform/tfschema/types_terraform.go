@@ -1901,6 +1901,7 @@ func GenSchemaAppV3Resource(ctx context.Context) (github_com_hashicorp_terraform
 					ElementType:   github_com_hashicorp_terraform_plugin_framework_types.StringType,
 					Optional:      true,
 					PlanModifiers: []github_com_hashicorp_terraform_plugin_framework_resource_schema_planmodifier.Map{github_com_hashicorp_terraform_plugin_framework_resource_schema_mapplanmodifier.UseNonNullStateForUnknown()},
+					Validators:    []github_com_hashicorp_terraform_plugin_framework_schema_validator.Map{UseMapKeysPresentValidator("teleport.dev/origin")},
 				},
 				"name": github_com_hashicorp_terraform_plugin_framework_resource_schema.StringAttribute{
 					Description:   "Name is an object name",
@@ -2452,6 +2453,7 @@ func GenSchemaAppV3DataSource(ctx context.Context) (github_com_hashicorp_terrafo
 					Description: "Labels is a set of labels",
 					ElementType: github_com_hashicorp_terraform_plugin_framework_types.StringType,
 					Optional:    true,
+					Validators:  []github_com_hashicorp_terraform_plugin_framework_schema_validator.Map{UseMapKeysPresentValidator("teleport.dev/origin")},
 				},
 				"name": github_com_hashicorp_terraform_plugin_framework_datasource_schema.StringAttribute{
 					Description: "Name is an object name",
@@ -10377,6 +10379,7 @@ func GenSchemaKubernetesClusterV3Resource(ctx context.Context) (github_com_hashi
 					ElementType:   github_com_hashicorp_terraform_plugin_framework_types.StringType,
 					Optional:      true,
 					PlanModifiers: []github_com_hashicorp_terraform_plugin_framework_resource_schema_planmodifier.Map{github_com_hashicorp_terraform_plugin_framework_resource_schema_mapplanmodifier.UseNonNullStateForUnknown()},
+					Validators:    []github_com_hashicorp_terraform_plugin_framework_schema_validator.Map{UseMapKeysPresentValidator("teleport.dev/origin")},
 				},
 				"name": github_com_hashicorp_terraform_plugin_framework_resource_schema.StringAttribute{
 					Description:   "Name is an object name",
@@ -10572,6 +10575,7 @@ func GenSchemaKubernetesClusterV3DataSource(ctx context.Context) (github_com_has
 					Description: "Labels is a set of labels",
 					ElementType: github_com_hashicorp_terraform_plugin_framework_types.StringType,
 					Optional:    true,
+					Validators:  []github_com_hashicorp_terraform_plugin_framework_schema_validator.Map{UseMapKeysPresentValidator("teleport.dev/origin")},
 				},
 				"name": github_com_hashicorp_terraform_plugin_framework_datasource_schema.StringAttribute{
 					Description: "Name is an object name",
