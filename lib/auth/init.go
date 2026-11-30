@@ -1808,29 +1808,29 @@ func migrateRemoteClusters(ctx context.Context, asrv *Server) error {
 	// loop over all roles and make sure any v3 roles have permit port
 	// forward and forward agent allowed
 	for _, certAuthority := range certAuthorities {
-		if certAuthority.GetName() == clusterName.GetClusterName() {
-			asrv.logger.DebugContext(ctx, "Migrations: skipping local cluster cert authority", "cert_authority", certAuthority.GetName())
+		if certAuthority.GetClusterName() == clusterName.GetClusterName() {
+			asrv.logger.DebugContext(ctx, "Migrations: skipping local cluster cert authority", "cert_authority", certAuthority.GetClusterName())
 			continue
 		}
 		// remote cluster already exists
-		_, err = asrv.Services.GetRemoteCluster(ctx, certAuthority.GetName())
+		_, err = asrv.Services.GetRemoteCluster(ctx, certAuthority.GetClusterName())
 		if err == nil {
-			asrv.logger.DebugContext(ctx, "Migrations: remote cluster already exists for cert authority", "cert_authority", certAuthority.GetName())
+			asrv.logger.DebugContext(ctx, "Migrations: remote cluster already exists for cert authority", "cert_authority", certAuthority.GetClusterName())
 			continue
 		}
 		if !trace.IsNotFound(err) {
 			return trace.Wrap(err)
 		}
 		// the cert authority is associated with trusted cluster
-		_, err = asrv.Services.GetTrustedCluster(ctx, certAuthority.GetName())
+		_, err = asrv.Services.GetTrustedCluster(ctx, certAuthority.GetClusterName())
 		if err == nil {
-			asrv.logger.DebugContext(ctx, "Migrations: trusted cluster resource exists for cert authority", "cert_authority", certAuthority.GetName())
+			asrv.logger.DebugContext(ctx, "Migrations: trusted cluster resource exists for cert authority", "cert_authority", certAuthority.GetClusterName())
 			continue
 		}
 		if !trace.IsNotFound(err) {
 			return trace.Wrap(err)
 		}
-		remoteCluster, err := types.NewRemoteCluster(certAuthority.GetName())
+		remoteCluster, err := types.NewRemoteCluster(certAuthority.GetClusterName())
 		if err != nil {
 			return trace.Wrap(err)
 		}
@@ -1840,7 +1840,7 @@ func migrateRemoteClusters(ctx context.Context, asrv *Server) error {
 				return trace.Wrap(err)
 			}
 		}
-		asrv.logger.InfoContext(ctx, "Migrations: added remote cluster resource for cert authority", "cert_authority", certAuthority.GetName())
+		asrv.logger.InfoContext(ctx, "Migrations: added remote cluster resource for cert authority", "cert_authority", certAuthority.GetClusterName())
 	}
 
 	return nil

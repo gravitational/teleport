@@ -560,7 +560,7 @@ func (a *Server) validateTrustedCluster(ctx context.Context, validateRequest *au
 		"cas", validateRequest.CAs,
 	)
 
-	domainName, err := a.GetDomainName()
+	localClusterName, err := a.GetDomainName()
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -588,12 +588,12 @@ func (a *Server) validateTrustedCluster(ctx context.Context, validateRequest *au
 	remoteCA.SetRoleMap(nil)
 	remoteCA.SetRoles(nil)
 
-	remoteClusterName := remoteCA.GetName()
-	if remoteClusterName != remoteCA.GetClusterName() {
+	remoteClusterName := remoteCA.GetClusterName()
+	if remoteClusterName != remoteCA.GetName() {
 		return nil, trace.AccessDenied("CA name does not match its cluster name")
 	}
-	if remoteClusterName == domainName {
-		return nil, trace.AccessDenied("remote cluster has same name as this cluster: %v", domainName)
+	if remoteClusterName == localClusterName {
+		return nil, trace.AccessDenied("remote cluster has same name as this cluster: %v", localClusterName)
 	}
 
 	// ensure the subjects of the CA certs match what the
@@ -636,7 +636,7 @@ func (a *Server) validateTrustedCluster(ctx context.Context, validateRequest *au
 			// note that we deliberately suppress the AlreadyExists error here as this situation
 			// requires admin intervention and the direct caller is prevented by the trusted cluster
 			// security model from taking any corrective action.
-			return nil, trace.Errorf("leaf cluster name %q conflicts with an existing cluster or ca registered with root cluster %q, if re-joining remove the existing "+types.KindRemoteCluster+" resource from the root, if attempting to update check that the name of your resource matches the root cluster name", remoteClusterName, domainName)
+			return nil, trace.Errorf("leaf cluster name %q conflicts with an existing cluster or ca registered with root cluster %q, if re-joining remove the existing "+types.KindRemoteCluster+" resource from the root, if attempting to update check that the name of your resource matches the root cluster name", remoteClusterName, localClusterName)
 		}
 		return nil, trace.Wrap(err)
 	}
@@ -644,7 +644,7 @@ func (a *Server) validateTrustedCluster(ctx context.Context, validateRequest *au
 	// export local cluster certificate authority and return it to the cluster
 	validateResponse := authclient.ValidateTrustedClusterResponse{}
 
-	validateResponse.CAs, err = getLeafClusterCAs(ctx, a, domainName)
+	validateResponse.CAs, err = getLeafClusterCAs(ctx, a, localClusterName)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
