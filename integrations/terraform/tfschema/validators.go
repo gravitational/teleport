@@ -385,7 +385,11 @@ func (v StringValueValidator) MarkdownDescription(_ context.Context) string {
 // Validate performs the validation.
 func (v StringValueValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
 	value := req.ConfigValue
-	if value.IsNull() || value.IsUnknown() {
+	if value.IsUnknown() {
+		// Defer validation until the value is known (e.g. comes from a variable).
+		return
+	}
+	if value.IsNull() {
 		if !slices.Contains(v.AllowedValues, "") {
 			resp.Diagnostics.AddAttributeError(
 				req.Path,
