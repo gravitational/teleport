@@ -1313,7 +1313,7 @@ func (a *ServerWithRoles) hasWatchPermissionForKind(
 		}
 
 		return nil
-	case types.KindRecordingEncryption, types.KindRotatedKey, types.KindInferenceSecret:
+	case types.KindRecordingEncryption, types.KindRotatedKey, types.KindInferenceSecret, types.KindMCPOAuthClientSecret:
 		// These kinds only need to be watched by the auth server, and they can
 		// watch the underlying Server directly.
 		return trace.AccessDenied("cannot watch resources of kind %q", kind.Kind)
@@ -1384,7 +1384,8 @@ func (a *ScopedServerWithRoles) authorizeWatchKind(ctx context.Context, kind typ
 		types.KindHeadlessAuthentication,
 		types.KindRecordingEncryption,
 		types.KindRotatedKey,
-		types.KindInferenceSecret:
+		types.KindInferenceSecret,
+		types.KindMCPOAuthClientSecret:
 		switch kind.ScopeFilter.ToProto().GetMode() {
 		case scopesv1.Mode_MODE_UNSPECIFIED, scopesv1.Mode_MODE_UNSCOPED, scopesv1.Mode_MODE_ALL:
 			// all equivalent to the unscoped subset for these kinds

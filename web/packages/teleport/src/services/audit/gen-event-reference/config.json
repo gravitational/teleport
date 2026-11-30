@@ -121,7 +121,7 @@
     {
       "id": "mcp-sessions",
       "name": "MCP Servers",
-      "segments": ["mcp"],
+      "segments": ["mcp", "mcp_oauth_client_secret"],
       "introduction": "This page lists audit events related to Teleport-protected MCP servers."
     },
     {

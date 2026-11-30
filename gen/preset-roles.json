@@ -1190,6 +1190,18 @@
           },
           {
             "resources": [
+              "mcp_oauth_client_secret"
+            ],
+            "verbs": [
+              "list",
+              "create",
+              "read",
+              "update",
+              "delete"
+            ]
+          },
+          {
+            "resources": [
               "inference_policy"
             ],
             "verbs": [

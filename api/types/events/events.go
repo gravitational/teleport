@@ -3033,6 +3033,18 @@ func (m *InferenceSecretDelete) TrimToMaxSize(_ int) AuditEvent {
 	return m
 }
 
+func (m *MCPOAuthClientSecretCreate) TrimToMaxSize(_ int) AuditEvent {
+	return m
+}
+
+func (m *MCPOAuthClientSecretUpdate) TrimToMaxSize(_ int) AuditEvent {
+	return m
+}
+
+func (m *MCPOAuthClientSecretDelete) TrimToMaxSize(_ int) AuditEvent {
+	return m
+}
+
 func (m *InferencePolicyCreate) TrimToMaxSize(_ int) AuditEvent {
 	return m
 }

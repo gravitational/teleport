@@ -1072,6 +1072,18 @@ func ToOneOf(in AuditEvent) (*OneOf, error) {
 		out.Event = &OneOf_InferenceSecretDelete{
 			InferenceSecretDelete: e,
 		}
+	case *MCPOAuthClientSecretCreate:
+		out.Event = &OneOf_MCPOAuthClientSecretCreate{
+			MCPOAuthClientSecretCreate: e,
+		}
+	case *MCPOAuthClientSecretUpdate:
+		out.Event = &OneOf_MCPOAuthClientSecretUpdate{
+			MCPOAuthClientSecretUpdate: e,
+		}
+	case *MCPOAuthClientSecretDelete:
+		out.Event = &OneOf_MCPOAuthClientSecretDelete{
+			MCPOAuthClientSecretDelete: e,
+		}
 	case *InferencePolicyCreate:
 		out.Event = &OneOf_InferencePolicyCreate{
 			InferencePolicyCreate: e,

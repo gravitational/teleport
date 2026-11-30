@@ -1546,7 +1546,8 @@ func deriveTeleportEqual_89(this, that *MCPOAuth) bool {
 			this.CallbackPort == that.CallbackPort &&
 			this.RedirectUri == that.RedirectUri &&
 			deriveTeleportEqual_2(this.Scopes, that.Scopes) &&
-			this.AuthServerMetadataUrl == that.AuthServerMetadataUrl
+			this.AuthServerMetadataUrl == that.AuthServerMetadataUrl &&
+			this.ClientSecretRef == that.ClientSecretRef
 }
 
 // deriveTeleportEqual_90 returns whether this and that are equal.

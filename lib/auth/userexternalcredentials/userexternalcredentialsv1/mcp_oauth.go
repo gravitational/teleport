@@ -32,6 +32,7 @@ import (
 	"golang.org/x/oauth2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	appv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/app/v1"
 	pb "github.com/gravitational/teleport/api/gen/proto/go/teleport/userexternalcredentials/v1"
 	"github.com/gravitational/teleport/api/scopes"
 	"github.com/gravitational/teleport/api/types"
@@ -45,13 +46,16 @@ type mcpOAuthCredential struct {
 	ClientSecret  string `json:"client_secret,omitempty"`
 	TokenEndpoint string `json:"token_endpoint"`
 	AppURI        string `json:"app_uri"`
+	// ClientSecretRef names the mcp_oauth_client_secret that refresh reads
+	// the client secret from, replacing ClientSecret.
+	ClientSecretRef string `json:"client_secret_ref,omitempty"`
 	// Resource is the RFC 8707 resource indicator if any.
 	Resource string        `json:"resource,omitempty"`
 	Token    *oauth2.Token `json:"token"`
 }
 
 // ExchangeMCPOAuthCode exchanges an authorization code and stores the tokens
-// for the caller. If the caller is a beam, we store them for the beam's owner.
+// for the caller. If the caller is a delegate, we store them for its delegator.
 func (s *Service) ExchangeMCPOAuthCode(ctx context.Context, req *pb.ExchangeMCPOAuthCodeRequest) (*pb.ExchangeMCPOAuthCodeResponse, error) {
 	if req.GetAppName() == "" {
 		return nil, trace.BadParameter("missing app_name")
@@ -64,6 +68,10 @@ func (s *Service) ExchangeMCPOAuthCode(ctx context.Context, req *pb.ExchangeMCPO
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
+	// a remote cluster's Proxy can use any username
+	if !authz.ScopedIsLocalUser(authCtx) {
+		return nil, trace.AccessDenied("only this cluster's users can store MCP OAuth credentials")
+	}
 	identity := authCtx.Identity.GetIdentity()
 	owner, err := credentialOwner(&identity)
 	if err != nil {
@@ -73,7 +81,8 @@ func (s *Service) ExchangeMCPOAuthCode(ctx context.Context, req *pb.ExchangeMCPO
 		return nil, trace.Wrap(err)
 	}
 	app := scopes.QualifiedName{Name: req.GetAppName(), Scope: req.GetAppScope()}
-	if err := s.checkMCPAppAccess(ctx, authCtx, app, req.GetAppUri(), req.GetClientId()); err != nil {
+	clientSecretRef, err := s.authorizeMCPApp(ctx, authCtx, app, req.GetAppUri(), req.GetClientId())
+	if err != nil {
 		return nil, trace.Wrap(err)
 	}
 
@@ -84,9 +93,29 @@ func (s *Service) ExchangeMCPOAuthCode(ctx context.Context, req *pb.ExchangeMCPO
 		AppURI:        req.GetAppUri(),
 		Resource:      req.GetResource(),
 	}
+
+	clientSecret := req.GetClientSecret()
+	// if the request included a client secret and the app has a configured secret ref, we reject it
+	// because the secret should only be used from the ref, not passed in from args.
+	if clientSecretRef != "" && clientSecret != "" {
+		return nil, trace.BadParameter("MCP server %q uses a client secret stored in the cluster, don't pass --client-secret", app)
+	}
+
+	if clientSecretRef != "" {
+		secret, err := s.getMCPOAuthClientSecret(ctx, clientSecretRef, app, cred.AppURI, cred.ClientID)
+		if err != nil {
+			return nil, trace.Wrap(err)
+		}
+		clientSecret = secret.GetClientSecret()
+		cred.TokenEndpoint = secret.GetTokenUrl()
+		// the secret isn't stored in the cred but the ref is.
+		// this way, during refresh, we get the secret again. makes it safe for secret changes
+		cred.ClientSecretRef = clientSecretRef
+	}
+
 	config := &oauth2.Config{
 		ClientID:     cred.ClientID,
-		ClientSecret: cred.ClientSecret,
+		ClientSecret: clientSecret,
 		Endpoint:     oauth2.Endpoint{TokenURL: cred.TokenEndpoint},
 		RedirectURL:  req.GetRedirectUri(),
 	}
@@ -118,12 +147,35 @@ func (s *Service) ExchangeMCPOAuthCode(ctx context.Context, req *pb.ExchangeMCPO
 	return &pb.ExchangeMCPOAuthCodeResponse{}, nil
 }
 
-// checkMCPAppAccess runs before we call the token endpoint because the caller
-// chooses that endpoint.
-func (s *Service) checkMCPAppAccess(ctx context.Context, authCtx *authz.ScopedContext, sqn scopes.QualifiedName, uri, clientID string) error {
+// authorizeMCPApp runs before we call the token endpoint because the caller
+// chooses that endpoint. It returns the app's client_secret_ref, if any.
+func (s *Service) authorizeMCPApp(ctx context.Context, authCtx *authz.ScopedContext, sqn scopes.QualifiedName, uri, clientID string) (string, error) {
+	app, err := s.accessibleMCPApp(ctx, authCtx, sqn)
+	if err != nil {
+		return "", trace.Wrap(err)
+	}
+	if app.GetURI() != uri {
+		return "", trace.BadParameter("MCP server %q does not have URI %q", sqn, uri)
+	}
+	mcp := app.GetMCP()
+	if mcp == nil || mcp.Oauth == nil {
+		return "", nil
+	}
+	// if the app has a client set, users can't pick their own
+	if mcp.Oauth.ClientId != "" && mcp.Oauth.ClientId != clientID {
+		return "", trace.BadParameter("MCP server %q does not use OAuth client %q", sqn, clientID)
+	}
+	return mcp.Oauth.ClientSecretRef, nil
+}
+
+// accessibleMCPApp looks up an HTTP MCP server by name and checks that the
+// caller can access it. A server that doesn't exist also returns AccessDenied,
+// so callers can't use this to find out which apps exist. It doesn't check MFA
+// because that's checked when the user connects to the app.
+func (s *Service) accessibleMCPApp(ctx context.Context, authCtx *authz.ScopedContext, sqn scopes.QualifiedName) (types.Application, error) {
 	for server, err := range s.cfg.Cache.RangeApplicationServersWithName(ctx, sqn.Name) {
 		if err != nil {
-			return trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 		// names are only unique within a scope
 		if server.GetScope() != sqn.Scope {
@@ -131,24 +183,44 @@ func (s *Service) checkMCPAppAccess(ctx context.Context, authCtx *authz.ScopedCo
 		}
 		app := server.GetApp()
 		if types.GetMCPServerTransportType(app.GetURI()) != types.MCPTransportHTTP {
-			return trace.AccessDenied("no access to MCP server %q", sqn)
+			break
 		}
-		// not checking MFA here, we check it when connecting to the app
-		if _, err := authCtx.CheckerContext.Decision(ctx, app.GetScope(), func(checker *services.ScopedAccessChecker) error {
+		_, err := authCtx.CheckerContext.Decision(ctx, app.GetScope(), func(checker *services.ScopedAccessChecker) error {
 			return trace.Wrap(checker.App().CanAccessApp(app))
-		}); err != nil {
-			return trace.AccessDenied("no access to MCP server %q", sqn)
+		})
+		if err != nil {
+			break
 		}
-		if app.GetURI() != uri {
-			return trace.BadParameter("MCP server %q does not have URI %q", sqn, uri)
-		}
-		// if the app has a client set, users can't pick their own
-		if mcp := app.GetMCP(); mcp != nil && mcp.Oauth != nil && mcp.Oauth.ClientId != "" && mcp.Oauth.ClientId != clientID {
-			return trace.BadParameter("MCP server %q does not use OAuth client %q", sqn, clientID)
-		}
-		return nil
+		return app, nil
 	}
-	return trace.AccessDenied("no access to MCP server %q", sqn)
+	return nil, trace.AccessDenied("no access to MCP server %q", sqn)
+}
+
+// getMCPOAuthClientSecret returns the spec of the client secret an app
+// references, if the app and OAuth client are allowed to use it.
+func (s *Service) getMCPOAuthClientSecret(ctx context.Context, ref string, app scopes.QualifiedName, appURI, clientID string) (*appv1.MCPOAuthClientSecretSpec, error) {
+	sqn, err := scopes.ParseOptionallyQualifiedName(ref)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+
+	if sqn.Scope != app.Scope && (sqn.Scope == "" || !scopes.PolicyResourceScope(app.Scope).CanDependOnStateFromPolicyResourceAtScope(sqn.Scope)) {
+		return nil, trace.AccessDenied("MCP server %q cannot use MCP OAuth client secret %q", app, ref)
+	}
+	secret, err := s.cfg.MCPOAuthClientSecrets.GetMCPOAuthClientSecret(ctx, appv1.GetMCPOAuthClientSecretRequest_builder{
+		Name:  sqn.Name,
+		Scope: sqn.Scope,
+	}.Build())
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	if secret.GetSpec().GetMcpServerUri() != appURI {
+		return nil, trace.BadParameter("MCP OAuth client secret %q is not for MCP server URI %q", ref, appURI)
+	}
+	if secret.GetSpec().GetClientId() != clientID {
+		return nil, trace.BadParameter("MCP OAuth client secret %q is not for OAuth client %q", ref, clientID)
+	}
+	return secret.GetSpec(), nil
 }
 
 // GetMCPOAuthAccessToken returns the plaintext access token for the certificate's
@@ -209,6 +281,83 @@ func (s *Service) GetMCPOAuthAccessToken(ctx context.Context, req *pb.GetMCPOAut
 	return resp, nil
 }
 
+// DeleteMCPOAuthCredentials deletes the caller's stored OAuth tokens for one MCP
+// server, or for every server when app_name is empty. A delegate deletes its
+// delegator's tokens, and only for servers the delegate can access itself.
+// Other callers can delete tokens even if the server no longer exists or they
+// lost access to it, so they can still log out of it.
+func (s *Service) DeleteMCPOAuthCredentials(ctx context.Context, req *pb.DeleteMCPOAuthCredentialsRequest) (*pb.DeleteMCPOAuthCredentialsResponse, error) {
+	requestedApp, scope := req.GetAppName(), req.GetAppScope()
+	// we can send an empty name (delete all) but we can't send it empty with a scope
+	if requestedApp == "" && scope != "" {
+		return nil, trace.BadParameter("missing app_name")
+	}
+	// the name goes straight into the backend key, where a separator would reach
+	// another user's credentials
+	if strings.Contains(requestedApp, "/") {
+		return nil, trace.BadParameter("invalid app_name")
+	}
+	authCtx, err := s.cfg.ScopedAuthorizer.AuthorizeScoped(ctx)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	// a remote cluster's Proxy can use any username
+	if !authz.ScopedIsLocalUser(authCtx) {
+		return nil, trace.AccessDenied("only this cluster's users can delete MCP OAuth credentials")
+	}
+	identity := authCtx.Identity.GetIdentity()
+	owner, err := credentialOwner(&identity)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	names := []string{requestedApp}
+	if requestedApp == "" {
+		names, err = s.cfg.Backend.ListMCPOAuthCredentialApps(ctx, owner, "")
+		if err != nil {
+			return nil, trace.Wrap(err)
+		}
+	}
+	// a delegation session's certificate has the delegator's name but no chain
+	if len(identity.Delegation.GetChain()) > 0 || identity.DelegationSessionID != "" {
+		// a delegate can only log its delegator out of the MCP servers it can use
+		// itself
+		var allowed []string
+		for _, name := range names {
+			_, err := s.accessibleMCPApp(ctx, authCtx, scopes.QualifiedName{Name: name, Scope: scope})
+			switch {
+			case err == nil:
+				allowed = append(allowed, name)
+			case !trace.IsAccessDenied(err):
+				return nil, trace.Wrap(err)
+			}
+		}
+		if requestedApp != "" && len(allowed) == 0 {
+			return nil, trace.AccessDenied("no access to MCP server %q", scopes.QualifiedName{Name: requestedApp, Scope: scope})
+		}
+		names = allowed
+	}
+	var deleted []string
+	for _, name := range names {
+		app := scopes.QualifiedName{Name: name, Scope: scope}
+		// a refresh that's already running would store the credential again
+		err := s.cfg.Backend.RunWhileMCPOAuthCredentialLocked(ctx, owner, app, func(ctx context.Context) error {
+			return trace.Wrap(s.cfg.Backend.DeleteMCPOAuthCredential(ctx, owner, app))
+		})
+		switch {
+		case err == nil:
+			deleted = append(deleted, name)
+		case !trace.IsNotFound(err):
+			return nil, trace.Wrap(err)
+		}
+	}
+	s.cfg.Logger.DebugContext(ctx, "Deleted MCP OAuth credentials",
+		"owner", owner,
+		"initiator", identity.Username,
+		"apps", deleted,
+	)
+	return &pb.DeleteMCPOAuthCredentialsResponse{}, nil
+}
+
 func (s *Service) needsMCPOAuthRefresh(cred *mcpOAuthCredential) bool {
 	window := services.MCPOAuthRefreshWindow
 	// a token this short-lived would otherwise need a refresh as soon as we get it
@@ -233,10 +382,20 @@ func (s *Service) refreshMCPOAuthCredential(ctx context.Context, owner string, a
 		if !s.needsMCPOAuthRefresh(cred) {
 			return nil
 		}
+		clientSecret := cred.ClientSecret
+		if cred.ClientSecretRef != "" {
+			secret, err := s.getMCPOAuthClientSecret(ctx, cred.ClientSecretRef, app, cred.AppURI, cred.ClientID)
+			if err != nil {
+				s.cfg.Logger.DebugContext(ctx, "Failed to get MCP OAuth client secret", "owner", owner, "app", app.String(), "error", err)
+				return trace.NotFound("the MCP OAuth login for app %q is no longer valid", app)
+			}
+			clientSecret = secret.GetClientSecret()
+			cred.TokenEndpoint = secret.GetTokenUrl()
+		}
 		refreshCtx := context.WithValue(ctx, oauth2.HTTPClient, s.mcpRefreshHTTPClient(cred.Resource))
 		config := &oauth2.Config{
 			ClientID:     cred.ClientID,
-			ClientSecret: cred.ClientSecret,
+			ClientSecret: clientSecret,
 			Endpoint:     oauth2.Endpoint{TokenURL: cred.TokenEndpoint},
 		}
 		token, err := config.TokenSource(refreshCtx, &oauth2.Token{RefreshToken: cred.Token.RefreshToken}).Token()
@@ -247,8 +406,13 @@ func (s *Service) refreshMCPOAuthCredential(ctx context.Context, owner string, a
 				"error", mcpOAuthProviderError(err),
 			)
 			// the Proxy treats NotFound as no token, so the user gets the app's 401
-			// TODO(avatus): delete the rejected credential here once we have a delete RPC
 			if retrieveErr, ok := errors.AsType[*oauth2.RetrieveError](err); ok && retrieveErr.ErrorCode == "invalid_grant" {
+				// it can't be refreshed again, but the access token is good until it expires
+				if cred.Token.Expiry.Before(s.cfg.Clock.Now()) {
+					if err := s.cfg.Backend.DeleteMCPOAuthCredential(ctx, owner, app); err != nil {
+						s.cfg.Logger.WarnContext(ctx, "Failed to delete rejected MCP OAuth credential", "owner", owner, "app", app.String(), "error", err)
+					}
+				}
 				return trace.NotFound("the MCP OAuth login for app %q is no longer valid", app)
 			}
 			return trace.Errorf("failed to refresh the MCP OAuth token for app %q", app)

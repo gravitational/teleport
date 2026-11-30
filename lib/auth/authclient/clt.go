@@ -638,6 +638,11 @@ func (c *Client) ClientIPRestrictionClient() clientiprestrictionv1.ClientIPRestr
 	return c.APIClient.ClientIPRestrictionClient()
 }
 
+// MCPOAuthClientSecretClient returns the MCP OAuth client secret client.
+func (c *Client) MCPOAuthClientSecretClient() appv1pb.MCPOAuthClientSecretServiceClient {
+	return c.APIClient.MCPOAuthClientSecretClient()
+}
+
 func (c *Client) ExternalAuditStorageClient() *externalauditstorage.Client {
 	return c.APIClient.ExternalAuditStorageClient()
 }
@@ -2327,6 +2332,9 @@ type ClientI interface {
 	// this method, but all RPCs will return "not implemented" errors (as per the
 	// default gRPC behavior).
 	ClientIPRestrictionClient() clientiprestrictionv1.ClientIPRestrictionServiceClient
+
+	// MCPOAuthClientSecretClient returns an MCP OAuth client secret client.
+	MCPOAuthClientSecretClient() appv1pb.MCPOAuthClientSecretServiceClient
 
 	// DatabaseObjectImportRuleClient returns a database object import rule client.
 	DatabaseObjectImportRuleClient() dbobjectimportrulev1.DatabaseObjectImportRuleServiceClient

@@ -83,6 +83,7 @@ func Handlers() map[string]Handler {
 		types.KindLLMEndpointQuota:                   llmEndpointQuotaHandler(),
 		types.KindLock:                               lockHandler(),
 		types.KindLoginRule:                          loginRuleHandler(),
+		types.KindMCPOAuthClientSecret:               mcpOAuthClientSecretHandler(),
 		types.KindNetworkRestrictions:                networkRestrictionsHandler(),
 		types.KindNode:                               serverHandler(),
 		types.KindOIDCConnector:                      oidcConnectorHandler(),

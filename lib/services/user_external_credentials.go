@@ -50,6 +50,12 @@ type UserExternalCredentials interface {
 	// UpsertMCPOAuthCredential stores a user's encrypted OAuth credential for an
 	// MCP server.
 	UpsertMCPOAuthCredential(ctx context.Context, user string, app scopes.QualifiedName, encrypted []byte) error
+	// DeleteMCPOAuthCredential deletes a user's OAuth credential for an MCP
+	// server.
+	DeleteMCPOAuthCredential(ctx context.Context, user string, app scopes.QualifiedName) error
+	// ListMCPOAuthCredentialApps returns the names of the MCP servers in the
+	// scope that a user has OAuth credentials for.
+	ListMCPOAuthCredentialApps(ctx context.Context, user, scope string) ([]string, error)
 	// RunWhileMCPOAuthCredentialLocked runs fn while holding a lock on a user's
 	// credential for an MCP server.
 	RunWhileMCPOAuthCredentialLocked(ctx context.Context, user string, app scopes.QualifiedName, fn func(context.Context) error) error

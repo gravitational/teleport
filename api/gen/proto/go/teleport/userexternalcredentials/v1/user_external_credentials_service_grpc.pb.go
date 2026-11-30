@@ -40,6 +40,7 @@ const (
 	UserExternalCredentialService_ListUserExternalCredentials_FullMethodName   = "/teleport.userexternalcredentials.v1.UserExternalCredentialService/ListUserExternalCredentials"
 	UserExternalCredentialService_ExchangeMCPOAuthCode_FullMethodName          = "/teleport.userexternalcredentials.v1.UserExternalCredentialService/ExchangeMCPOAuthCode"
 	UserExternalCredentialService_GetMCPOAuthAccessToken_FullMethodName        = "/teleport.userexternalcredentials.v1.UserExternalCredentialService/GetMCPOAuthAccessToken"
+	UserExternalCredentialService_DeleteMCPOAuthCredentials_FullMethodName     = "/teleport.userexternalcredentials.v1.UserExternalCredentialService/DeleteMCPOAuthCredentials"
 )
 
 // UserExternalCredentialServiceClient is the client API for UserExternalCredentialService service.
@@ -67,6 +68,10 @@ type UserExternalCredentialServiceClient interface {
 	// GetMCPOAuthAccessToken returns the plaintext access token for the app a user
 	// certificate is routed to. Only proxies may call it.
 	GetMCPOAuthAccessToken(ctx context.Context, in *GetMCPOAuthAccessTokenRequest, opts ...grpc.CallOption) (*GetMCPOAuthAccessTokenResponse, error)
+	// DeleteMCPOAuthCredentials deletes the tokens stored for the caller, or for
+	// their delegator if the caller is a delegate, for an MCP server. Proxies can
+	// keep sending a deleted token for up to 5 minutes.
+	DeleteMCPOAuthCredentials(ctx context.Context, in *DeleteMCPOAuthCredentialsRequest, opts ...grpc.CallOption) (*DeleteMCPOAuthCredentialsResponse, error)
 }
 
 type userExternalCredentialServiceClient struct {
@@ -147,6 +152,16 @@ func (c *userExternalCredentialServiceClient) GetMCPOAuthAccessToken(ctx context
 	return out, nil
 }
 
+func (c *userExternalCredentialServiceClient) DeleteMCPOAuthCredentials(ctx context.Context, in *DeleteMCPOAuthCredentialsRequest, opts ...grpc.CallOption) (*DeleteMCPOAuthCredentialsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteMCPOAuthCredentialsResponse)
+	err := c.cc.Invoke(ctx, UserExternalCredentialService_DeleteMCPOAuthCredentials_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // UserExternalCredentialServiceServer is the server API for UserExternalCredentialService service.
 // All implementations must embed UnimplementedUserExternalCredentialServiceServer
 // for forward compatibility.
@@ -172,6 +187,10 @@ type UserExternalCredentialServiceServer interface {
 	// GetMCPOAuthAccessToken returns the plaintext access token for the app a user
 	// certificate is routed to. Only proxies may call it.
 	GetMCPOAuthAccessToken(context.Context, *GetMCPOAuthAccessTokenRequest) (*GetMCPOAuthAccessTokenResponse, error)
+	// DeleteMCPOAuthCredentials deletes the tokens stored for the caller, or for
+	// their delegator if the caller is a delegate, for an MCP server. Proxies can
+	// keep sending a deleted token for up to 5 minutes.
+	DeleteMCPOAuthCredentials(context.Context, *DeleteMCPOAuthCredentialsRequest) (*DeleteMCPOAuthCredentialsResponse, error)
 	mustEmbedUnimplementedUserExternalCredentialServiceServer()
 }
 
@@ -202,6 +221,9 @@ func (UnimplementedUserExternalCredentialServiceServer) ExchangeMCPOAuthCode(con
 }
 func (UnimplementedUserExternalCredentialServiceServer) GetMCPOAuthAccessToken(context.Context, *GetMCPOAuthAccessTokenRequest) (*GetMCPOAuthAccessTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetMCPOAuthAccessToken not implemented")
+}
+func (UnimplementedUserExternalCredentialServiceServer) DeleteMCPOAuthCredentials(context.Context, *DeleteMCPOAuthCredentialsRequest) (*DeleteMCPOAuthCredentialsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMCPOAuthCredentials not implemented")
 }
 func (UnimplementedUserExternalCredentialServiceServer) mustEmbedUnimplementedUserExternalCredentialServiceServer() {
 }
@@ -351,6 +373,24 @@ func _UserExternalCredentialService_GetMCPOAuthAccessToken_Handler(srv interface
 	return interceptor(ctx, in, info, handler)
 }
 
+func _UserExternalCredentialService_DeleteMCPOAuthCredentials_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMCPOAuthCredentialsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(UserExternalCredentialServiceServer).DeleteMCPOAuthCredentials(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: UserExternalCredentialService_DeleteMCPOAuthCredentials_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(UserExternalCredentialServiceServer).DeleteMCPOAuthCredentials(ctx, req.(*DeleteMCPOAuthCredentialsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // UserExternalCredentialService_ServiceDesc is the grpc.ServiceDesc for UserExternalCredentialService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -385,6 +425,10 @@ var UserExternalCredentialService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetMCPOAuthAccessToken",
 			Handler:    _UserExternalCredentialService_GetMCPOAuthAccessToken_Handler,
+		},
+		{
+			MethodName: "DeleteMCPOAuthCredentials",
+			Handler:    _UserExternalCredentialService_DeleteMCPOAuthCredentials_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -2234,6 +2234,12 @@ func GenSchemaAppV3Resource(ctx context.Context) (github_com_hashicorp_terraform
 									Optional:      true,
 									PlanModifiers: []github_com_hashicorp_terraform_plugin_framework_resource_schema_planmodifier.String{github_com_hashicorp_terraform_plugin_framework_resource_schema_stringplanmodifier.UseNonNullStateForUnknown()},
 								},
+								"client_secret_ref": github_com_hashicorp_terraform_plugin_framework_resource_schema.StringAttribute{
+									Computed:      true,
+									Description:   "ClientSecretRef is the name of the mcp_oauth_client_secret Auth uses to exchange authorization codes for this app, scope-qualified if the secret is scoped, such as \"/foo/east::atlassian\". Requires client_id.",
+									Optional:      true,
+									PlanModifiers: []github_com_hashicorp_terraform_plugin_framework_resource_schema_planmodifier.String{github_com_hashicorp_terraform_plugin_framework_resource_schema_stringplanmodifier.UseNonNullStateForUnknown()},
+								},
 								"mode": github_com_hashicorp_terraform_plugin_framework_resource_schema.StringAttribute{
 									Computed:      true,
 									Description:   "Mode declares whether the MCP server requires OAuth. When empty, it is unspecified. Supported values: \"required\" (the MCP server requires OAuth), \"not_required\" (the MCP server does not use OAuth)",
@@ -2733,6 +2739,11 @@ func GenSchemaAppV3DataSource(ctx context.Context) (github_com_hashicorp_terrafo
 								"client_id": github_com_hashicorp_terraform_plugin_framework_datasource_schema.StringAttribute{
 									Computed:    true,
 									Description: "ClientId is the OAuth client ID of a pre-registered client. When set, clients skip dynamic client registration.",
+									Optional:    true,
+								},
+								"client_secret_ref": github_com_hashicorp_terraform_plugin_framework_datasource_schema.StringAttribute{
+									Computed:    true,
+									Description: "ClientSecretRef is the name of the mcp_oauth_client_secret Auth uses to exchange authorization codes for this app, scope-qualified if the secret is scoped, such as \"/foo/east::atlassian\". Requires client_id.",
 									Optional:    true,
 								},
 								"mode": github_com_hashicorp_terraform_plugin_framework_datasource_schema.StringAttribute{
@@ -20765,6 +20776,23 @@ func CopyAppV3FromTerraform(_ context.Context, tf github_com_hashicorp_terraform
 															}
 														}
 													}
+													{
+														a, ok := tf.Attributes()["client_secret_ref"]
+														if !ok {
+															diags.Append(attrReadMissingDiag{"AppV3.Spec.MCP.oauth.client_secret_ref"})
+														} else {
+															v, ok := a.(github_com_hashicorp_terraform_plugin_framework_types.String)
+															if !ok {
+																diags.Append(attrReadConversionFailureDiag{"AppV3.Spec.MCP.oauth.client_secret_ref", "github.com/hashicorp/terraform-plugin-framework/types.String"})
+															} else {
+																var t string
+																if !v.IsNull() && !v.IsUnknown() {
+																	t = (v.ValueString())
+																}
+																obj.ClientSecretRef = t
+															}
+														}
+													}
 												}
 											}
 										}
@@ -22518,6 +22546,16 @@ func CopyAppV3ToTerraformPreserveUnknown(ctx context.Context, obj *github_com_gr
 																					v = github_com_hashicorp_terraform_plugin_framework_types.StringValue(string(obj.AuthServerMetadataUrl))
 																				}
 																				attrs["auth_server_metadata_url"] = v
+																			}
+																			{
+																				var v github_com_hashicorp_terraform_plugin_framework_attr.Value
+																				existing := attrs["client_secret_ref"]
+																				if preserveUnknown && existing != nil && existing.IsUnknown() {
+																					v = github_com_hashicorp_terraform_plugin_framework_types.StringUnknown()
+																				} else {
+																					v = github_com_hashicorp_terraform_plugin_framework_types.StringValue(string(obj.ClientSecretRef))
+																				}
+																				attrs["client_secret_ref"] = v
 																			}
 																			result, resultDiags := github_com_hashicorp_terraform_plugin_framework_types.ObjectValue(attrType.AttributeTypes(), attrs)
 																			diags.Append(resultDiags...)

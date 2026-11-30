@@ -30,6 +30,7 @@ import (
 	"github.com/gravitational/trace"
 
 	"github.com/gravitational/teleport/api/constants"
+	"github.com/gravitational/teleport/api/scopes"
 	"github.com/gravitational/teleport/api/types/compare"
 	"github.com/gravitational/teleport/api/utils"
 	awsutils "github.com/gravitational/teleport/api/utils/aws"
@@ -660,7 +661,7 @@ func (a *AppV3) checkMCPOAuth(transport string) error {
 	default:
 		return trace.BadParameter("MCP server %q has unexpected OAuth mode %q", a.GetName(), oauth.Mode)
 	}
-	hasClientSettings := oauth.ClientId != "" || oauth.CallbackPort != 0 || oauth.RedirectUri != "" || len(oauth.Scopes) != 0 || oauth.AuthServerMetadataUrl != ""
+	hasClientSettings := oauth.ClientId != "" || oauth.CallbackPort != 0 || oauth.RedirectUri != "" || len(oauth.Scopes) != 0 || oauth.AuthServerMetadataUrl != "" || oauth.ClientSecretRef != ""
 	if oauth.Mode == MCPOAuthModeNotRequired && hasClientSettings {
 		return trace.BadParameter("MCP server %q cannot specify OAuth client settings when the OAuth mode is %q", a.GetName(), MCPOAuthModeNotRequired)
 	}
@@ -676,6 +677,14 @@ func (a *AppV3) checkMCPOAuth(transport string) error {
 	if oauth.RedirectUri != "" {
 		if _, err := url.Parse(oauth.RedirectUri); err != nil {
 			return trace.BadParameter("MCP server %q has an invalid OAuth redirect URI: %v", a.GetName(), err)
+		}
+	}
+	if oauth.ClientSecretRef != "" {
+		if oauth.ClientId == "" {
+			return trace.BadParameter("MCP server %q cannot specify 'client_secret_ref' without 'client_id'", a.GetName())
+		}
+		if _, err := scopes.ParseOptionallyQualifiedName(oauth.ClientSecretRef); err != nil {
+			return trace.BadParameter("MCP server %q has an invalid OAuth client secret ref: %v", a.GetName(), err)
 		}
 	}
 	if oauth.AuthServerMetadataUrl != "" {

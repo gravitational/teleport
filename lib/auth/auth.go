@@ -602,6 +602,12 @@ func NewServer(cfg *InitConfig, opts ...ServerOption) (as *Server, err error) {
 			return nil, trace.Wrap(err, "creating HealthCheckConfigs service")
 		}
 	}
+	if cfg.MCPOAuthClientSecrets == nil {
+		cfg.MCPOAuthClientSecrets, err = local.NewMCPOAuthClientSecretService(cfg.Backend)
+		if err != nil {
+			return nil, trace.Wrap(err, "creating MCPOAuthClientSecrets service")
+		}
+	}
 	if cfg.BackendInfo == nil {
 		cfg.BackendInfo, err = local.NewBackendInfoService(cfg.Backend)
 		if err != nil {
@@ -811,6 +817,7 @@ func NewServer(cfg *InitConfig, opts ...ServerOption) (as *Server, err error) {
 		WorkloadIdentityX509Overrides:   cfg.WorkloadIdentityX509Overrides,
 		SigstorePolicies:                cfg.SigstorePolicies,
 		HealthCheckConfig:               cfg.HealthCheckConfig,
+		MCPOAuthClientSecrets:           cfg.MCPOAuthClientSecrets,
 		BackendInfoService:              cfg.BackendInfo,
 		VnetConfigService:               cfg.VnetConfigService,
 		RecordingEncryptionManager:      cfg.RecordingEncryption,

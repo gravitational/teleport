@@ -191,6 +191,7 @@ Optional:
 - `auth_server_metadata_url` (String) AuthServerMetadataUrl is the URL of the OAuth authorization server metadata document, such as "https://auth.example.com/.well-known/oauth-authorization-server". When set, clients fetch the metadata from it instead of discovering it from the MCP server, and do not check its issuer against the URL.
 - `callback_port` (Number) CallbackPort is the local port of the OAuth callback registered with the OAuth provider. Mutually exclusive with redirect_uri.
 - `client_id` (String) ClientId is the OAuth client ID of a pre-registered client. When set, clients skip dynamic client registration.
+- `client_secret_ref` (String) ClientSecretRef is the name of the mcp_oauth_client_secret Auth uses to exchange authorization codes for this app, scope-qualified if the secret is scoped, such as "/foo/east::atlassian". Requires client_id.
 - `mode` (String) Mode declares whether the MCP server requires OAuth. When empty, it is unspecified. Supported values: "required" (the MCP server requires OAuth), "not_required" (the MCP server does not use OAuth)
 - `redirect_uri` (String) RedirectUri is the loopback OAuth redirect URI registered with the OAuth provider, such as "http://localhost:3118/callback". Mutually exclusive with callback_port.
 - `scopes` (List of String) Scopes is the list of OAuth scopes to request.

@@ -394,6 +394,9 @@ type InitConfig struct {
 	// HealthCheckConfig manages health check config resources.
 	HealthCheckConfig services.HealthCheckConfig
 
+	// MCPOAuthClientSecrets manages MCP OAuth client secret resources.
+	MCPOAuthClientSecrets services.MCPOAuthClientSecrets
+
 	// BackendInfo is a service of backend information.
 	BackendInfo services.BackendInfoService
 

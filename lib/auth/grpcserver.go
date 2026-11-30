@@ -6964,13 +6964,14 @@ func NewGRPCServer(cfg GRPCServerConfig) (*GRPCServer, error) {
 	gitserverv1pb.RegisterGitServerServiceServer(server, gitServerService)
 
 	userExternalCredentialService, err := userexternalcredentialsv1.NewService(userexternalcredentialsv1.ServiceConfig{
-		ScopedAuthorizer:  cfg.ScopedAuthorizer,
-		Backend:           cfg.AuthServer.Services,
-		Encryptor:         cfg.AuthServer.credentialEncryptor,
-		Cache:             cfg.AuthServer.Cache,
-		ClusterName:       clusterName.GetClusterName(),
-		Clock:             cfg.AuthServer.GetClock(),
-		UpstreamTransport: cfg.AuthServer.upstreamTransport,
+		ScopedAuthorizer:      cfg.ScopedAuthorizer,
+		Backend:               cfg.AuthServer.Services,
+		Encryptor:             cfg.AuthServer.credentialEncryptor,
+		Cache:                 cfg.AuthServer.Cache,
+		ClusterName:           clusterName.GetClusterName(),
+		Clock:                 cfg.AuthServer.GetClock(),
+		UpstreamTransport:     cfg.AuthServer.upstreamTransport,
+		MCPOAuthClientSecrets: cfg.AuthServer.Services,
 	})
 	if err != nil {
 		return nil, trace.Wrap(err)
@@ -7076,6 +7077,17 @@ func NewGRPCServer(cfg GRPCServerConfig) (*GRPCServer, error) {
 		return nil, trace.Wrap(err)
 	}
 	appv1pb.RegisterAppIssuanceServiceServer(server, appIssuanceSvc)
+
+	mcpOAuthClientSecretSvc, err := appv1.NewMCPOAuthClientSecretService(appv1.MCPOAuthClientSecretServiceConfig{
+		ScopedAuthorizer: cfg.ScopedAuthorizer,
+		ScopesFeatures:   cfg.AuthServer.scopesFeatures,
+		Backend:          cfg.AuthServer.Services.MCPOAuthClientSecrets,
+		Emitter:          cfg.Emitter,
+	})
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	appv1pb.RegisterMCPOAuthClientSecretServiceServer(server, mcpOAuthClientSecretSvc)
 
 	llmUsageSvc, err := llmv1.NewUsageService(llmv1.UsageServiceConfig{
 		CloseContext:           cfg.AuthServer.CloseContext(),

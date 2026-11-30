@@ -2889,6 +2889,24 @@ export const formatters: Formatters = {
     format: ({ name, user }) =>
       `Inference Secret [${name}] was deleted by [${user}]`,
   },
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_CREATE]: {
+    type: 'mcp_oauth_client_secret.create',
+    desc: 'MCP OAuth Client Secret Created',
+    format: ({ name, scope, user }) =>
+      `MCP OAuth client secret [${formatSqn({ scope, name })}] was created by [${user}]`,
+  },
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_UPDATE]: {
+    type: 'mcp_oauth_client_secret.update',
+    desc: 'MCP OAuth Client Secret Updated',
+    format: ({ name, scope, user }) =>
+      `MCP OAuth client secret [${formatSqn({ scope, name })}] was updated by [${user}]`,
+  },
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_DELETE]: {
+    type: 'mcp_oauth_client_secret.delete',
+    desc: 'MCP OAuth Client Secret Deleted',
+    format: ({ name, scope, user }) =>
+      `MCP OAuth client secret [${formatSqn({ scope, name })}] was deleted by [${user}]`,
+  },
   [eventCodes.INFERENCE_POLICY_CREATE]: {
     type: 'inference_policy.create',
     desc: 'Inference Policy Created',

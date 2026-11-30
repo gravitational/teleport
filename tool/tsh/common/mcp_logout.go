@@ -27,14 +27,19 @@ import (
 	"github.com/alecthomas/kingpin/v2"
 	"github.com/gravitational/trace"
 
+	usercredpb "github.com/gravitational/teleport/api/gen/proto/go/teleport/userexternalcredentials/v1"
 	"github.com/gravitational/teleport/api/profile"
+	"github.com/gravitational/teleport/api/scopes"
 	"github.com/gravitational/teleport/api/utils/keypaths"
+	"github.com/gravitational/teleport/lib/client"
 	"github.com/gravitational/teleport/lib/utils"
 )
 
 type mcpLogoutCommand struct {
 	*kingpin.CmdClause
 	cf *CLIConf
+	// deleteInCluster is replaced in tests.
+	deleteInCluster func(context.Context, *client.TeleportClient, scopes.QualifiedName) error
 }
 
 func newMCPLogoutCommand(parent *kingpin.CmdClause, cf *CLIConf) *mcpLogoutCommand {
@@ -42,7 +47,7 @@ func newMCPLogoutCommand(parent *kingpin.CmdClause, cf *CLIConf) *mcpLogoutComma
 		CmdClause: parent.Command("logout", "Remove stored OAuth credentials for an MCP server."),
 		cf:        cf,
 	}
-	cmd.Arg("name", "Name of the MCP server. Removes credentials for all MCP servers when omitted.").SetValue(&cf.AppSQN)
+	cmd.Arg("name", "Name of the MCP server. Removes credentials for all MCP servers that aren't scoped when omitted.").SetValue(&cf.AppSQN)
 	return cmd
 }
 
@@ -52,35 +57,58 @@ func (c *mcpLogoutCommand) run() error {
 	if err != nil {
 		return trace.Wrap(err)
 	}
+	// the tokens on this machine go first, so they're gone even if the cluster
+	// call fails or gets canceled
 	lockPath := mcpOAuthMutationLockPath(c.cf.HomePath)
-
+	var localErr error
+	loggedOut := "Logged out of all MCP servers that aren't scoped"
 	if c.cf.AppSQN.Name == "" {
 		dir := keypaths.MCPOAuthCredentialDir(profile.FullProfilePath(c.cf.HomePath), tc.WebProxyHost(), tc.Username, tc.SiteName)
-		removed, err := removeAllMCPOAuthCredentials(c.cf.Context, dir, lockPath)
+		localErr = removeAllMCPOAuthCredentials(c.cf.Context, dir, lockPath)
+	} else {
+		loggedOut = fmt.Sprintf("Logged out of MCP server %q", c.cf.AppSQN.String())
+		credsPath, err := mcpOAuthTokenPath(c.cf.HomePath, tc.WebProxyHost(), tc.Username, tc.SiteName, c.cf.AppSQN)
 		if err != nil {
 			return trace.Wrap(err)
 		}
-		if removed == 0 {
-			fmt.Fprintln(c.cf.Stdout(), "No OAuth credentials stored for any MCP server.")
-			return nil
+		if localErr = removeMCPOAuthCredentials(c.cf.Context, credsPath, lockPath); trace.IsNotFound(localErr) {
+			localErr = nil
 		}
-		fmt.Fprintln(c.cf.Stdout(), "Removed OAuth credentials for all MCP servers.")
-		return nil
 	}
 
-	appName := c.cf.AppSQN.String()
-	credsPath, err := mcpOAuthTokenPath(c.cf.HomePath, tc.WebProxyHost(), tc.Username, tc.SiteName, c.cf.AppSQN)
+	deleteInCluster := c.deleteInCluster
+	if deleteInCluster == nil {
+		deleteInCluster = deleteMCPOAuthCredentialsInCluster
+	}
+	clusterErr := deleteInCluster(c.cf.Context, tc, c.cf.AppSQN)
+	if err := trace.NewAggregate(localErr, clusterErr); err != nil {
+		return trace.Wrap(err)
+	}
+	fmt.Fprintln(c.cf.Stdout(), loggedOut)
+	return nil
+}
+
+func deleteMCPOAuthCredentialsInCluster(ctx context.Context, tc *client.TeleportClient, app scopes.QualifiedName) error {
+	// the Proxy only reads stored tokens from the root cluster's Auth
+	if rootCluster, err := tc.RootClusterName(ctx); err != nil {
+		return trace.Wrap(err)
+	} else if tc.SiteName != "" && tc.SiteName != rootCluster {
+		return nil
+	}
+	clusterClient, err := tc.ConnectToCluster(ctx)
 	if err != nil {
 		return trace.Wrap(err)
 	}
-	if err := removeMCPOAuthCredentials(c.cf.Context, credsPath, lockPath); err != nil {
-		if trace.IsNotFound(err) {
-			return trace.NotFound("no OAuth credentials stored for MCP server %q", appName)
-		}
-		return trace.Wrap(err)
+	defer clusterClient.Close()
+	_, err = clusterClient.AuthClient.UserExternalCredentialClient().DeleteMCPOAuthCredentials(ctx, usercredpb.DeleteMCPOAuthCredentialsRequest_builder{
+		AppName:  app.Name,
+		AppScope: app.Scope,
+	}.Build())
+	// TODO(avatus): DELETE IN v20.0.0, the NotImplemented check for older clusters
+	if trace.IsNotImplemented(err) {
+		return nil
 	}
-	fmt.Fprintf(c.cf.Stdout(), "Removed OAuth credentials for MCP server %q.\n", appName)
-	return nil
+	return trace.Wrap(err)
 }
 
 // Keep the lock inode stable so concurrent refreshers cannot recreate credentials.
@@ -95,14 +123,13 @@ func removeMCPOAuthCredentials(ctx context.Context, path, mutationLockPath strin
 	})
 }
 
-// removeAllMCPOAuthCredentials removes every credentials file in dir and
-// returns how many it removed. A missing dir means there is nothing to remove.
-func removeAllMCPOAuthCredentials(ctx context.Context, dir, mutationLockPath string) (int, error) {
+// removeAllMCPOAuthCredentials removes every credentials file in dir. A missing
+// dir means there is nothing to remove.
+func removeAllMCPOAuthCredentials(ctx context.Context, dir, mutationLockPath string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil && !os.IsNotExist(err) {
-		return 0, trace.ConvertSystemError(err)
+		return trace.ConvertSystemError(err)
 	}
-	removed := 0
 	var errs []error
 	for _, entry := range entries {
 		if !keypaths.IsMCPOAuthCredentialsFile(entry.Name()) {
@@ -110,9 +137,7 @@ func removeAllMCPOAuthCredentials(ctx context.Context, dir, mutationLockPath str
 		}
 		if err := removeMCPOAuthCredentials(ctx, filepath.Join(dir, entry.Name()), mutationLockPath); err != nil {
 			errs = append(errs, trace.Wrap(err))
-			continue
 		}
-		removed++
 	}
-	return removed, trace.NewAggregate(errs...)
+	return trace.NewAggregate(errs...)
 }

@@ -1099,6 +1099,13 @@ const (
 	// InferenceSecretDeleteEvent is emitted when an inference secret resource is deleted.
 	InferenceSecretDeleteEvent = "inference_secret.delete"
 
+	// MCPOAuthClientSecretCreateEvent is emitted when an MCP OAuth client secret is created.
+	MCPOAuthClientSecretCreateEvent = "mcp_oauth_client_secret.create"
+	// MCPOAuthClientSecretUpdateEvent is emitted when an MCP OAuth client secret is updated or upserted.
+	MCPOAuthClientSecretUpdateEvent = "mcp_oauth_client_secret.update"
+	// MCPOAuthClientSecretDeleteEvent is emitted when an MCP OAuth client secret is deleted.
+	MCPOAuthClientSecretDeleteEvent = "mcp_oauth_client_secret.delete"
+
 	// InferencePolicyCreateEvent is emitted when an inference policy resource is created.
 	InferencePolicyCreateEvent = "inference_policy.create"
 	// InferencePolicyUpdateEvent is emitted when an inference policy resource is updated.

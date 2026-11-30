@@ -658,6 +658,13 @@ func FromEventFields(fields EventFields) (events.AuditEvent, error) {
 	case InferenceSecretDeleteEvent:
 		e = &events.InferenceSecretDelete{}
 
+	case MCPOAuthClientSecretCreateEvent:
+		e = &events.MCPOAuthClientSecretCreate{}
+	case MCPOAuthClientSecretUpdateEvent:
+		e = &events.MCPOAuthClientSecretUpdate{}
+	case MCPOAuthClientSecretDeleteEvent:
+		e = &events.MCPOAuthClientSecretDelete{}
+
 	case InferencePolicyCreateEvent:
 		e = &events.InferencePolicyCreate{}
 	case InferencePolicyUpdateEvent:

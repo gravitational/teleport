@@ -192,6 +192,9 @@ const (
 	// In the future, they may become a standalone resource kind.
 	KindMCP = "mcp"
 
+	// KindMCPOAuthClientSecret is the kind of teleport.app.v1.MCPOAuthClientSecret.
+	KindMCPOAuthClientSecret = "mcp_oauth_client_secret"
+
 	// KindLLM is an LLM inference endpoint server resource.
 	// Currently, inference endpoints are accessed through apps.
 	// In the future, they may become a standalone resource kind.

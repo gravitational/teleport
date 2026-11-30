@@ -305,6 +305,8 @@ func ParseShortcut(in string) (string, error) {
 		return types.KindInferenceModel, nil
 	case types.KindInferenceSecret, "inference_secrets":
 		return types.KindInferenceSecret, nil
+	case types.KindMCPOAuthClientSecret, "mcp_oauth_client_secrets":
+		return types.KindMCPOAuthClientSecret, nil
 	case types.KindInferencePolicy, "inference_policies":
 		return types.KindInferencePolicy, nil
 	case types.KindClassifier, types.KindClassifier + "s":

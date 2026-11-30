@@ -7003,6 +7003,12 @@ func (c *Client) WorkloadClustersClient() workloadclusterv1.WorkloadClusterServi
 	return workloadclusterv1.NewWorkloadClusterServiceClient(c.conn)
 }
 
+// MCPOAuthClientSecretClient returns an
+// [appv1.MCPOAuthClientSecretServiceClient].
+func (c *Client) MCPOAuthClientSecretClient() appv1.MCPOAuthClientSecretServiceClient {
+	return appv1.NewMCPOAuthClientSecretServiceClient(c.conn)
+}
+
 // ClientIPRestrictionClient returns a [clientiprestrictionv1.ClientIPRestrictionServiceClient].
 func (c *Client) ClientIPRestrictionClient() clientiprestrictionv1.ClientIPRestrictionServiceClient {
 	return clientiprestrictionv1.NewClientIPRestrictionServiceClient(c.conn)

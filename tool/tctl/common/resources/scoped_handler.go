@@ -47,6 +47,7 @@ func ScopedHandlers() map[string]ScopedHandler {
 		types.KindApp:                         scopedAppHandler(),
 		types.KindAppServer:                   scopedAppServerHandler(),
 		types.KindIntegration:                 scopedIntegrationHandler(),
+		types.KindMCPOAuthClientSecret:        mcpOAuthClientSecretScopedHandler(),
 	}
 }
 

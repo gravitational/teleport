@@ -2197,6 +2197,7 @@ func applyAppsConfig(fc *FileConfig, cfg *servicecfg.Config) error {
 					RedirectUri:           application.MCP.OAuth.RedirectURI,
 					Scopes:                application.MCP.OAuth.Scopes,
 					AuthServerMetadataUrl: application.MCP.OAuth.AuthServerMetadataURL,
+					ClientSecretRef:       application.MCP.OAuth.ClientSecretRef,
 				}
 			}
 		}

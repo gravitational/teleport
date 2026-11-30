@@ -117,6 +117,20 @@ resources:
     package: github.com/gravitational/teleport/api/types
     yaml_kind: installer
     yaml_version: v1
+  - type: MCPOAuthClientSecret
+    package: github.com/gravitational/teleport/api/gen/proto/go/teleport/app/v1
+    yaml_kind: mcp_oauth_client_secret
+    yaml_version: v1
+    introduction: |
+      The MCP OAuth client secret resource holds the client secret of an OAuth
+      client that you pre-registered with an MCP server's OAuth provider, along
+      with the token URL and the MCP server it can be used for.
+
+      `tctl get` leaves out `spec.client_secret` unless you pass
+      `--with-secrets`, which requires the `read` verb on
+      `mcp_oauth_client_secret`.
+
+      The resource never expires, so `metadata.expires` must not be set.
   - type: OIDCConnectorV3
     package: github.com/gravitational/teleport/api/types
     yaml_kind: oidc
@@ -152,9 +166,11 @@ camel_case_exceptions:
   - IAM
   - ID
   - IdP
+  - MCP
   - MFA
   - MemoryDB
   - MySQL
+  - OAuth
   - OIDC
   - OpenSearch
   - RDS

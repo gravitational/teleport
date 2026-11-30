@@ -1131,6 +1131,126 @@ func (b0 GetMCPOAuthAccessTokenResponse_builder) Build() *GetMCPOAuthAccessToken
 	return m0
 }
 
+// DeleteMCPOAuthCredentialsRequest is the request for DeleteMCPOAuthCredentials.
+type DeleteMCPOAuthCredentialsRequest struct {
+	state               protoimpl.MessageState `protogen:"opaque.v1"`
+	xxx_hidden_AppName  string                 `protobuf:"bytes,1,opt,name=app_name,json=appName,proto3"`
+	xxx_hidden_AppScope string                 `protobuf:"bytes,2,opt,name=app_scope,json=appScope,proto3"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) Reset() {
+	*x = DeleteMCPOAuthCredentialsRequest{}
+	mi := &file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMCPOAuthCredentialsRequest) ProtoMessage() {}
+
+func (x *DeleteMCPOAuthCredentialsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) GetAppName() string {
+	if x != nil {
+		return x.xxx_hidden_AppName
+	}
+	return ""
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) GetAppScope() string {
+	if x != nil {
+		return x.xxx_hidden_AppScope
+	}
+	return ""
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) SetAppName(v string) {
+	x.xxx_hidden_AppName = v
+}
+
+func (x *DeleteMCPOAuthCredentialsRequest) SetAppScope(v string) {
+	x.xxx_hidden_AppScope = v
+}
+
+type DeleteMCPOAuthCredentialsRequest_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// app_name is the MCP server. If empty, the tokens for all MCP servers that
+	// aren't scoped are deleted.
+	AppName string
+	// app_scope is the scope of the MCP server, empty if it isn't scoped. It's
+	// rejected without an app_name.
+	AppScope string
+}
+
+func (b0 DeleteMCPOAuthCredentialsRequest_builder) Build() *DeleteMCPOAuthCredentialsRequest {
+	m0 := &DeleteMCPOAuthCredentialsRequest{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.xxx_hidden_AppName = b.AppName
+	x.xxx_hidden_AppScope = b.AppScope
+	return m0
+}
+
+// DeleteMCPOAuthCredentialsResponse is the response for DeleteMCPOAuthCredentials.
+type DeleteMCPOAuthCredentialsResponse struct {
+	state         protoimpl.MessageState `protogen:"opaque.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMCPOAuthCredentialsResponse) Reset() {
+	*x = DeleteMCPOAuthCredentialsResponse{}
+	mi := &file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMCPOAuthCredentialsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMCPOAuthCredentialsResponse) ProtoMessage() {}
+
+func (x *DeleteMCPOAuthCredentialsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+type DeleteMCPOAuthCredentialsResponse_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+}
+
+func (b0 DeleteMCPOAuthCredentialsResponse_builder) Build() *DeleteMCPOAuthCredentialsResponse {
+	m0 := &DeleteMCPOAuthCredentialsResponse{}
+	b, x := &b0, m0
+	_, _ = b, x
+	return m0
+}
+
 var File_teleport_userexternalcredentials_v1_user_external_credentials_service_proto protoreflect.FileDescriptor
 
 const file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_rawDesc = "" +
@@ -1179,7 +1299,12 @@ const file_teleport_userexternalcredentials_v1_user_external_credentials_service
 	"\x1eGetMCPOAuthAccessTokenResponse\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x124\n" +
 	"\aexpires\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aexpires\x12\x17\n" +
-	"\aapp_uri\x18\x03 \x01(\tR\x06appUri2\xc8\t\n" +
+	"\aapp_uri\x18\x03 \x01(\tR\x06appUri\"Z\n" +
+	" DeleteMCPOAuthCredentialsRequest\x12\x19\n" +
+	"\bapp_name\x18\x01 \x01(\tR\aappName\x12\x1b\n" +
+	"\tapp_scope\x18\x02 \x01(\tR\bappScope\"#\n" +
+	"!DeleteMCPOAuthCredentialsResponse2\xf5\n" +
+	"\n" +
 	"\x1dUserExternalCredentialService\x12\xad\x01\n" +
 	"\x1aGetUserExternalCredentials\x12F.teleport.userexternalcredentials.v1.GetUserExternalCredentialsRequest\x1aG.teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse\x12\xb0\x01\n" +
 	"\x1bSyncUserExternalCredentials\x12G.teleport.userexternalcredentials.v1.SyncUserExternalCredentialsRequest\x1aH.teleport.userexternalcredentials.v1.SyncUserExternalCredentialsResponse\x12\x95\x01\n" +
@@ -1187,9 +1312,10 @@ const file_teleport_userexternalcredentials_v1_user_external_credentials_service
 	"\x1dDecryptUserExternalCredential\x12I.teleport.userexternalcredentials.v1.DecryptUserExternalCredentialRequest\x1aJ.teleport.userexternalcredentials.v1.DecryptUserExternalCredentialResponse\x12\xb0\x01\n" +
 	"\x1bListUserExternalCredentials\x12G.teleport.userexternalcredentials.v1.ListUserExternalCredentialsRequest\x1aH.teleport.userexternalcredentials.v1.ListUserExternalCredentialsResponse\x12\x9b\x01\n" +
 	"\x14ExchangeMCPOAuthCode\x12@.teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeRequest\x1aA.teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeResponse\x12\xa1\x01\n" +
-	"\x16GetMCPOAuthAccessToken\x12B.teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenRequest\x1aC.teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponseBrZpgithub.com/gravitational/teleport/api/gen/proto/go/teleport/userexternalcredentials/v1;userexternalcredentialsv1b\x06proto3"
+	"\x16GetMCPOAuthAccessToken\x12B.teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenRequest\x1aC.teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse\x12\xaa\x01\n" +
+	"\x19DeleteMCPOAuthCredentials\x12E.teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsRequest\x1aF.teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsResponseBrZpgithub.com/gravitational/teleport/api/gen/proto/go/teleport/userexternalcredentials/v1;userexternalcredentialsv1b\x06proto3"
 
-var file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_goTypes = []any{
 	(*GetUserExternalCredentialsRequest)(nil),     // 0: teleport.userexternalcredentials.v1.GetUserExternalCredentialsRequest
 	(*GetUserExternalCredentialsResponse)(nil),    // 1: teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse
@@ -1205,18 +1331,20 @@ var file_teleport_userexternalcredentials_v1_user_external_credentials_service_p
 	(*ExchangeMCPOAuthCodeResponse)(nil),          // 11: teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeResponse
 	(*GetMCPOAuthAccessTokenRequest)(nil),         // 12: teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenRequest
 	(*GetMCPOAuthAccessTokenResponse)(nil),        // 13: teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse
-	(*UserExternalCredentials)(nil),               // 14: teleport.userexternalcredentials.v1.UserExternalCredentials
-	(*Credential)(nil),                            // 15: teleport.userexternalcredentials.v1.Credential
-	(*EncryptionKeyID)(nil),                       // 16: teleport.userexternalcredentials.v1.EncryptionKeyID
-	(*timestamppb.Timestamp)(nil),                 // 17: google.protobuf.Timestamp
+	(*DeleteMCPOAuthCredentialsRequest)(nil),      // 14: teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsRequest
+	(*DeleteMCPOAuthCredentialsResponse)(nil),     // 15: teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsResponse
+	(*UserExternalCredentials)(nil),               // 16: teleport.userexternalcredentials.v1.UserExternalCredentials
+	(*Credential)(nil),                            // 17: teleport.userexternalcredentials.v1.Credential
+	(*EncryptionKeyID)(nil),                       // 18: teleport.userexternalcredentials.v1.EncryptionKeyID
+	(*timestamppb.Timestamp)(nil),                 // 19: google.protobuf.Timestamp
 }
 var file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_depIdxs = []int32{
-	14, // 0: teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
-	14, // 1: teleport.userexternalcredentials.v1.SyncUserExternalCredentialsRequest.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
-	15, // 2: teleport.userexternalcredentials.v1.RefreshOAuthTokensResponse.credential:type_name -> teleport.userexternalcredentials.v1.Credential
-	16, // 3: teleport.userexternalcredentials.v1.ListUserExternalCredentialsRequest.filter:type_name -> teleport.userexternalcredentials.v1.EncryptionKeyID
-	14, // 4: teleport.userexternalcredentials.v1.ListUserExternalCredentialsResponse.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
-	17, // 5: teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse.expires:type_name -> google.protobuf.Timestamp
+	16, // 0: teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
+	16, // 1: teleport.userexternalcredentials.v1.SyncUserExternalCredentialsRequest.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
+	17, // 2: teleport.userexternalcredentials.v1.RefreshOAuthTokensResponse.credential:type_name -> teleport.userexternalcredentials.v1.Credential
+	18, // 3: teleport.userexternalcredentials.v1.ListUserExternalCredentialsRequest.filter:type_name -> teleport.userexternalcredentials.v1.EncryptionKeyID
+	16, // 4: teleport.userexternalcredentials.v1.ListUserExternalCredentialsResponse.credentials:type_name -> teleport.userexternalcredentials.v1.UserExternalCredentials
+	19, // 5: teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse.expires:type_name -> google.protobuf.Timestamp
 	0,  // 6: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetUserExternalCredentials:input_type -> teleport.userexternalcredentials.v1.GetUserExternalCredentialsRequest
 	2,  // 7: teleport.userexternalcredentials.v1.UserExternalCredentialService.SyncUserExternalCredentials:input_type -> teleport.userexternalcredentials.v1.SyncUserExternalCredentialsRequest
 	4,  // 8: teleport.userexternalcredentials.v1.UserExternalCredentialService.RefreshOAuthTokens:input_type -> teleport.userexternalcredentials.v1.RefreshOAuthTokensRequest
@@ -1224,15 +1352,17 @@ var file_teleport_userexternalcredentials_v1_user_external_credentials_service_p
 	8,  // 10: teleport.userexternalcredentials.v1.UserExternalCredentialService.ListUserExternalCredentials:input_type -> teleport.userexternalcredentials.v1.ListUserExternalCredentialsRequest
 	10, // 11: teleport.userexternalcredentials.v1.UserExternalCredentialService.ExchangeMCPOAuthCode:input_type -> teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeRequest
 	12, // 12: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetMCPOAuthAccessToken:input_type -> teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenRequest
-	1,  // 13: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse
-	3,  // 14: teleport.userexternalcredentials.v1.UserExternalCredentialService.SyncUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.SyncUserExternalCredentialsResponse
-	5,  // 15: teleport.userexternalcredentials.v1.UserExternalCredentialService.RefreshOAuthTokens:output_type -> teleport.userexternalcredentials.v1.RefreshOAuthTokensResponse
-	7,  // 16: teleport.userexternalcredentials.v1.UserExternalCredentialService.DecryptUserExternalCredential:output_type -> teleport.userexternalcredentials.v1.DecryptUserExternalCredentialResponse
-	9,  // 17: teleport.userexternalcredentials.v1.UserExternalCredentialService.ListUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.ListUserExternalCredentialsResponse
-	11, // 18: teleport.userexternalcredentials.v1.UserExternalCredentialService.ExchangeMCPOAuthCode:output_type -> teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeResponse
-	13, // 19: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetMCPOAuthAccessToken:output_type -> teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse
-	13, // [13:20] is the sub-list for method output_type
-	6,  // [6:13] is the sub-list for method input_type
+	14, // 13: teleport.userexternalcredentials.v1.UserExternalCredentialService.DeleteMCPOAuthCredentials:input_type -> teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsRequest
+	1,  // 14: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.GetUserExternalCredentialsResponse
+	3,  // 15: teleport.userexternalcredentials.v1.UserExternalCredentialService.SyncUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.SyncUserExternalCredentialsResponse
+	5,  // 16: teleport.userexternalcredentials.v1.UserExternalCredentialService.RefreshOAuthTokens:output_type -> teleport.userexternalcredentials.v1.RefreshOAuthTokensResponse
+	7,  // 17: teleport.userexternalcredentials.v1.UserExternalCredentialService.DecryptUserExternalCredential:output_type -> teleport.userexternalcredentials.v1.DecryptUserExternalCredentialResponse
+	9,  // 18: teleport.userexternalcredentials.v1.UserExternalCredentialService.ListUserExternalCredentials:output_type -> teleport.userexternalcredentials.v1.ListUserExternalCredentialsResponse
+	11, // 19: teleport.userexternalcredentials.v1.UserExternalCredentialService.ExchangeMCPOAuthCode:output_type -> teleport.userexternalcredentials.v1.ExchangeMCPOAuthCodeResponse
+	13, // 20: teleport.userexternalcredentials.v1.UserExternalCredentialService.GetMCPOAuthAccessToken:output_type -> teleport.userexternalcredentials.v1.GetMCPOAuthAccessTokenResponse
+	15, // 21: teleport.userexternalcredentials.v1.UserExternalCredentialService.DeleteMCPOAuthCredentials:output_type -> teleport.userexternalcredentials.v1.DeleteMCPOAuthCredentialsResponse
+	14, // [14:22] is the sub-list for method output_type
+	6,  // [6:14] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -1250,7 +1380,7 @@ func file_teleport_userexternalcredentials_v1_user_external_credentials_service_
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_rawDesc), len(file_teleport_userexternalcredentials_v1_user_external_credentials_service_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -38,6 +38,10 @@ import (
 // doesn't have a token, otherwise it would call Auth on every request.
 const mcpOAuthTokenRetryInterval = 10 * time.Second
 
+// mcpOAuthTokenCacheTTL is the longest a session keeps a token, so it stops sending
+// one soon after the user logs out.
+const mcpOAuthTokenCacheTTL = 5 * time.Minute
+
 type mcpOAuthCredentialClient interface {
 	UserExternalCredentialClient() usercredpb.UserExternalCredentialServiceClient
 }
@@ -45,10 +49,9 @@ type mcpOAuthCredentialClient interface {
 // mcpOAuthToken caches a session's access token. We don't use FnCache because its
 // TTL is set before the load, and we want to cache until the token's actual expiry.
 type mcpOAuthToken struct {
-	mu     sync.Mutex
-	token  string
-	appURI string
-	// validUntil is zero if the token doesn't expire.
+	mu         sync.Mutex
+	token      string
+	appURI     string
 	validUntil time.Time
 	// group keeps a session's concurrent requests to one call to Auth.
 	group singleflight.Group
@@ -58,7 +61,7 @@ func (t *transport) cachedMCPOAuthToken() (token, appURI string, valid bool) {
 	cache := &t.mcpOAuthToken
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	valid = (cache.token != "" && cache.validUntil.IsZero()) || t.c.clock.Now().Before(cache.validUntil)
+	valid = t.c.clock.Now().Before(cache.validUntil)
 	return cache.token, cache.appURI, valid
 }
 
@@ -146,11 +149,18 @@ func (t *transport) fetchMCPOAuthToken(ctx context.Context) {
 	defer cache.mu.Unlock()
 	cache.token, cache.appURI = token, appURI
 	now := t.c.clock.Now()
-	cache.validUntil = expires
-	// drop it when Auth starts refreshing it. If it's already that close to expiring,
-	// Auth can't get us a better one, so asking again would only hit the rate limit.
-	if refreshAt := expires.Add(-services.MCPOAuthRefreshWindow); !expires.IsZero() && refreshAt.After(now) {
-		cache.validUntil = refreshAt
+	cache.validUntil = now.Add(mcpOAuthTokenCacheTTL)
+	if !expires.IsZero() {
+		// drop it when Auth starts refreshing it. If it's already that close to
+		// expiring, Auth can't get us a better one, so asking again would only hit
+		// the rate limit.
+		validUntil := expires
+		if refreshAt := expires.Add(-services.MCPOAuthRefreshWindow); refreshAt.After(now) {
+			validUntil = refreshAt
+		}
+		if validUntil.Before(cache.validUntil) {
+			cache.validUntil = validUntil
+		}
 	}
 	if cache.token == "" {
 		cache.validUntil = now.Add(mcpOAuthTokenRetryInterval)

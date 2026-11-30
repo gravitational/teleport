@@ -90,6 +90,7 @@ type Services struct {
 	services.WorkloadIdentityX509Overrides
 	services.SigstorePolicies
 	services.HealthCheckConfig
+	services.MCPOAuthClientSecrets
 	services.BackendInfoService
 	services.VnetConfigService
 	RecordingEncryptionManager

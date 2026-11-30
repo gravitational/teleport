@@ -1280,6 +1280,10 @@ message MCPOAuth {
   // set, clients fetch the metadata from it instead of discovering it from the
   // MCP server, and do not check its issuer against the URL.
   string auth_server_metadata_url = 6;
+  // ClientSecretRef is the name of the mcp_oauth_client_secret Auth uses to
+  // exchange authorization codes for this app, scope-qualified if the secret
+  // is scoped, such as "/foo/east::atlassian". Requires client_id.
+  string client_secret_ref = 7;
 }
 
 // Rewrite is a list of rewriting rules to apply to requests and responses.

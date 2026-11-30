@@ -2780,6 +2780,9 @@ type MCPOAuth struct {
 	// metadata document. When set, clients fetch the metadata from it instead
 	// of discovering it from the MCP server.
 	AuthServerMetadataURL string `yaml:"auth_server_metadata_url,omitempty"`
+	// ClientSecretRef is the name of the mcp_oauth_client_secret Auth uses to
+	// exchange authorization codes for this app.
+	ClientSecretRef string `yaml:"client_secret_ref,omitempty"`
 }
 
 // LLM contains LLM inference endpoint related configurations.

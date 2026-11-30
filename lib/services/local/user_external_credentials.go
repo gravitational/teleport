@@ -318,6 +318,32 @@ func (s *UserExternalCredentialsService) UpsertMCPOAuthCredential(ctx context.Co
 	return trace.Wrap(err)
 }
 
+// DeleteMCPOAuthCredential deletes a user's OAuth credential for an MCP server.
+func (s *UserExternalCredentialsService) DeleteMCPOAuthCredential(ctx context.Context, user string, app apiscopes.QualifiedName) error {
+	service, err := s.mcpOAuthCredentialService(user, app.Scope)
+	if err != nil {
+		return trace.Wrap(err)
+	}
+	return trace.Wrap(service.DeleteResource(ctx, app.Name))
+}
+
+// ListMCPOAuthCredentialApps returns the names of the MCP servers in the scope
+// that a user has OAuth credentials for.
+func (s *UserExternalCredentialsService) ListMCPOAuthCredentialApps(ctx context.Context, user, scope string) ([]string, error) {
+	service, err := s.mcpOAuthCredentialService(user, scope)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	var names []string
+	for credential, err := range service.Resources(ctx, "", "") {
+		if err != nil {
+			return nil, trace.Wrap(err)
+		}
+		names = append(names, credential.GetMetadata().GetName())
+	}
+	return names, nil
+}
+
 // RunWhileMCPOAuthCredentialLocked runs fn while holding a lock on a user's
 // credential for an MCP server.
 func (s *UserExternalCredentialsService) RunWhileMCPOAuthCredentialLocked(ctx context.Context, user string, app apiscopes.QualifiedName, fn func(context.Context) error) error {

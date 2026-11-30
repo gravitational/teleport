@@ -110,6 +110,9 @@ type ServiceConfig struct {
 	// TODO(avatus): remove once httpClient becomes a safe transport in
 	// https://github.com/gravitational/core/pull/3203
 	mcpHTTPClient *http.Client
+	// MCPOAuthClientSecrets gets the client secrets that apps reference with
+	// client_secret_ref.
+	MCPOAuthClientSecrets services.MCPOAuthClientSecretGetter
 }
 
 // Service implements the UserExternalCredentialService gRPC service.
@@ -144,6 +147,9 @@ func NewService(cfg ServiceConfig) (*Service, error) {
 	}
 	if cfg.ClusterName == "" {
 		return nil, trace.BadParameter("cluster name is required")
+	}
+	if cfg.MCPOAuthClientSecrets == nil {
+		return nil, trace.BadParameter("MCP OAuth client secrets getter is required")
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = clockwork.NewRealClock()

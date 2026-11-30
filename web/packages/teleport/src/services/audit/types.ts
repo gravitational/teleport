@@ -402,6 +402,9 @@ export const eventCodes = {
   INFERENCE_SECRET_CREATE: 'INF004I',
   INFERENCE_SECRET_UPDATE: 'INF005I',
   INFERENCE_SECRET_DELETE: 'INF006I',
+  MCP_OAUTH_CLIENT_SECRET_CREATE: 'TMCP007I',
+  MCP_OAUTH_CLIENT_SECRET_UPDATE: 'TMCP008I',
+  MCP_OAUTH_CLIENT_SECRET_DELETE: 'TMCP009I',
   INFERENCE_POLICY_CREATE: 'INF007I',
   INFERENCE_POLICY_UPDATE: 'INF008I',
   INFERENCE_POLICY_DELETE: 'INF009I',
@@ -2580,6 +2583,18 @@ export type RawEvents = {
   [eventCodes.INFERENCE_SECRET_DELETE]: RawEvent<
     typeof eventCodes.INFERENCE_SECRET_DELETE,
     HasName
+  >;
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_CREATE]: RawEvent<
+    typeof eventCodes.MCP_OAUTH_CLIENT_SECRET_CREATE,
+    HasName & { scope?: string }
+  >;
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_UPDATE]: RawEvent<
+    typeof eventCodes.MCP_OAUTH_CLIENT_SECRET_UPDATE,
+    HasName & { scope?: string }
+  >;
+  [eventCodes.MCP_OAUTH_CLIENT_SECRET_DELETE]: RawEvent<
+    typeof eventCodes.MCP_OAUTH_CLIENT_SECRET_DELETE,
+    HasName & { scope?: string }
   >;
   [eventCodes.INFERENCE_POLICY_CREATE]: RawEvent<
     typeof eventCodes.INFERENCE_POLICY_CREATE,

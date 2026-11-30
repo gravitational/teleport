@@ -328,6 +328,12 @@ spec:
                         description: ClientId is the OAuth client ID of a pre-registered
                           client. When set, clients skip dynamic client registration.
                         type: string
+                      client_secret_ref:
+                        description: ClientSecretRef is the name of the mcp_oauth_client_secret
+                          Auth uses to exchange authorization codes for this app,
+                          scope-qualified if the secret is scoped, such as "/foo/east::atlassian".
+                          Requires client_id.
+                        type: string
                       mode:
                         description: 'Mode declares whether the MCP server requires
                           OAuth. When empty, it is unspecified. Supported values:

@@ -159,7 +159,8 @@ app_service:
           mode: required
           # Client ID of an OAuth client registered with the provider. When set,
           # tsh skips dynamic client registration. Users of a confidential
-          # client pass "--client-secret" to "tsh mcp login".
+          # client pass "--client-secret" to "tsh mcp login", unless
+          # client_secret_ref is set.
           client_id: "1234.5678"
           # Local port of the redirect URI registered for the client, making it
           # "http://127.0.0.1:<port>/callback". Mutually exclusive with
@@ -176,3 +177,6 @@ app_service:
           # server, and does not check its issuer against the URL. Use it for MCP
           # servers whose OAuth discovery fails.
           auth_server_metadata_url: "https://mcp.example.com/.well-known/oauth-authorization-server"
+          # Name of the mcp_oauth_client_secret Auth uses to exchange
+          # authorization codes for this app. Requires client_id.
+          client_secret_ref: "example"

@@ -970,6 +970,13 @@ const (
 	// InferenceSecretDeleteCode is the inference secret delete event code.
 	InferenceSecretDeleteCode = "INF006I"
 
+	// MCPOAuthClientSecretCreateCode is the MCP OAuth client secret create event code.
+	MCPOAuthClientSecretCreateCode = "TMCP007I"
+	// MCPOAuthClientSecretUpdateCode is the MCP OAuth client secret update event code.
+	MCPOAuthClientSecretUpdateCode = "TMCP008I"
+	// MCPOAuthClientSecretDeleteCode is the MCP OAuth client secret delete event code.
+	MCPOAuthClientSecretDeleteCode = "TMCP009I"
+
 	// InferencePolicyCreateCode is the inference policy create event code.
 	InferencePolicyCreateCode = "INF007I"
 	// InferencePolicyUpdateCode is the inference policy update event code.

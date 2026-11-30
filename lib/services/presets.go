@@ -225,6 +225,7 @@ func NewPresetEditorRole() types.Role {
 					types.NewRule(types.KindWorkloadIdentityX509IssuerOverrideCSR, RW()),
 					types.NewRule(types.KindInferenceModel, RW()),
 					types.NewRule(types.KindInferenceSecret, RW()),
+					types.NewRule(types.KindMCPOAuthClientSecret, RW()),
 					types.NewRule(types.KindInferencePolicy, RW()),
 					types.NewRule(types.KindClassifier, RW()),
 					types.NewRule(types.KindRetrievalModel, RW()),
