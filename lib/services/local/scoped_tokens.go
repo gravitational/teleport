@@ -101,7 +101,7 @@ func (s *ScopedTokenService) CreateScopedToken(ctx context.Context, req *joining
 }
 
 // GetScopedToken finds and returns a scoped token by name.
-func (s *ScopedTokenService) GetScopedToken(ctx context.Context, req *joiningv1.GetScopedTokenRequest) (*joiningv1.GetScopedTokenResponse, error) {
+func (s *ScopedTokenService) GetScopedToken(ctx context.Context, req *joiningv1.GetScopedTokenRequest) (*joiningv1.ScopedToken, error) {
 	qn := apiscopes.QualifiedName{Scope: req.GetScope(), Name: req.GetName()}
 	if err := qn.WeakValidate(); err != nil {
 		return nil, trace.Wrap(err)
@@ -119,7 +119,7 @@ func (s *ScopedTokenService) GetScopedToken(ctx context.Context, req *joiningv1.
 	if !req.GetWithSecret() {
 		setScopedTokenWithoutSecret(token)
 	}
-	return joiningv1.GetScopedTokenResponse_builder{Token: token}.Build(), nil
+	return token, nil
 }
 
 // tokenReuseDuration is how long a scoped token can be reused by the host that consumed it
@@ -200,53 +200,12 @@ func (s *ScopedTokenService) ListScopedTokens(ctx context.Context, req *joiningv
 		}.Build(), nil
 	}
 
-	if err := scopes.ValidateFilter(req.GetAssignedScopeFilter()); err != nil {
-		return nil, trace.Wrap(err, "invalid assigned scope filter")
-	}
-
-	if err := scopes.ValidateFilter(req.GetScopeFilter()); err != nil {
-		return nil, trace.Wrap(err, "invalid scope filter")
-	}
-
-	filterRoles, err := types.NewTeleportRoles(req.GetRoles())
+	filter, err := services.ScopedTokenFilterFromListReq(req)
 	if err != nil {
-		return nil, trace.Wrap(err)
+		return nil, trace.Wrap(err, "building scoped token filter")
 	}
 
-	filterFn := func(token *joiningv1.ScopedToken) bool {
-		if len(req.GetRoles()) > 0 {
-			roles, err := types.NewTeleportRoles(token.GetSpec().GetRoles())
-			if err != nil {
-				return false
-			}
-
-			if !filterRoles.IncludeAny(roles...) {
-				return false
-			}
-		}
-
-		if !scopes.MatchScope(req.GetAssignedScopeFilter(), token.GetSpec().GetAssignedScope()) {
-			return false
-		}
-
-		if !scopes.MatchScope(req.GetScopeFilter(), token.GetScope()) {
-			return false
-		}
-
-		for k, v := range req.GetLabels() {
-			if token.GetMetadata().GetLabels()[k] != v {
-				return false
-			}
-		}
-
-		if err := joining.WeakValidateToken(token); err != nil {
-			return false
-		}
-
-		return true
-	}
-
-	tokens, cursor, err := s.svc.ListResourcesWithFilter(ctx, int(req.GetLimit()), req.GetCursor(), filterFn)
+	tokens, cursor, err := s.svc.ListResourcesWithFilter(ctx, int(req.GetLimit()), req.GetCursor(), filter.Filter)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -472,11 +431,13 @@ func setScopedTokenWithoutSecret(token ...*joiningv1.ScopedToken) {
 
 type scopedTokenParser struct {
 	baseParser
+	loadSecrets bool
 }
 
-func newScopedTokenParser() *scopedTokenParser {
+func newScopedTokenParser(loadSecrets bool) *scopedTokenParser {
 	return &scopedTokenParser{
-		baseParser: newBaseParser(backend.NewKey(scopedTokenPrefix)),
+		baseParser:  newBaseParser(backend.NewKey(scopedTokenPrefix)),
+		loadSecrets: loadSecrets,
 	}
 }
 
@@ -491,7 +452,11 @@ func (p *scopedTokenParser) parse(event backend.Event) (types.Resource, error) {
 		if err != nil {
 			return nil, trace.Wrap(err, "unmarshaling resource from event")
 		}
-		return types.Resource153ToLegacy(scopedToken), nil
+		resource := types.Resource153ToLegacyWithSecrets(scopedToken, joining.ScopedTokenWithoutSecrets)
+		if !p.loadSecrets {
+			return resource.WithoutSecrets(), nil
+		}
+		return resource, nil
 	case types.OpDelete:
 		key := event.Item.Key.TrimPrefix(backend.NewKey(scopedTokenPrefix))
 
@@ -525,11 +490,13 @@ func (p *scopedTokenParser) parse(event backend.Event) (types.Resource, error) {
 
 type staticScopedTokenParser struct {
 	baseParser
+	loadSecrets bool
 }
 
-func newStaticScopedTokenParser() *staticScopedTokenParser {
+func newStaticScopedTokenParser(loadSecrets bool) *staticScopedTokenParser {
 	return &staticScopedTokenParser{
-		baseParser: newBaseParser(backend.NewKey(clusterConfigPrefix, types.MetaNameStaticScopedTokens)),
+		baseParser:  newBaseParser(backend.NewKey(clusterConfigPrefix, types.MetaNameStaticScopedTokens)),
+		loadSecrets: loadSecrets,
 	}
 }
 
@@ -552,7 +519,11 @@ func (p *staticScopedTokenParser) parse(event backend.Event) (types.Resource, er
 		if err != nil {
 			return nil, trace.Wrap(err, "unmarshaling resource from event")
 		}
-		return types.Resource153ToLegacy(tokens), nil
+		resource := types.Resource153ToLegacyWithSecrets(tokens, joining.StaticScopedTokensWithoutSecrets)
+		if !p.loadSecrets {
+			return resource.WithoutSecrets(), nil
+		}
+		return resource, nil
 	default:
 		return nil, trace.BadParameter("event %v is not supported", event.Type)
 	}

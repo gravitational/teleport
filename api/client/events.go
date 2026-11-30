@@ -36,6 +36,7 @@ import (
 	provisioningv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/provisioning/v1"
 	recordingencryptionv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/recordingencryption/v1"
 	scopedaccessv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/access/v1"
+	joiningv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/joining/v1"
 	subcav1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/subca/v1"
 	summaryv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/summarizer/v1"
 	userprovisioningpb "github.com/gravitational/teleport/api/gen/proto/go/teleport/userprovisioning/v2"
@@ -441,6 +442,14 @@ func EventToGRPC(in types.Event) (*proto.Event, error) {
 		out.Resource = &proto.Event_Plugin{
 			Plugin: r,
 		}
+	case types.Resource153UnwrapperT[*joiningv1.ScopedToken]:
+		out.Resource = &proto.Event_ScopedToken{
+			ScopedToken: r.UnwrapT(),
+		}
+	case types.Resource153UnwrapperT[*joiningv1.StaticScopedTokens]:
+		out.Resource = &proto.Event_StaticScopedTokens{
+			StaticScopedTokens: r.UnwrapT(),
+		}
 
 	default:
 		return nil, trace.BadParameter("resource type %T is not supported", in.Resource)
@@ -778,6 +787,12 @@ func EventFromGRPC(in *proto.Event) (*types.Event, error) {
 		out.Resource = types.ProtoResource153ToLegacy(r)
 		return &out, nil
 	} else if r := in.GetLLMEndpointQuota(); r != nil {
+		out.Resource = types.ProtoResource153ToLegacy(r)
+		return &out, nil
+	} else if r := in.GetScopedToken(); r != nil {
+		out.Resource = types.ProtoResource153ToLegacy(r)
+		return &out, nil
+	} else if r := in.GetStaticScopedTokens(); r != nil {
 		out.Resource = types.ProtoResource153ToLegacy(r)
 		return &out, nil
 	} else {

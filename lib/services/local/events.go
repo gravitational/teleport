@@ -96,7 +96,7 @@ func (e *EventsService) NewWatcher(ctx context.Context, watch types.Watch) (type
 		case types.KindStaticTokens:
 			parser = newStaticTokensParser()
 		case types.KindStaticScopedTokens:
-			parser = newStaticScopedTokenParser()
+			parser = newStaticScopedTokenParser(kind.LoadSecrets)
 		case types.KindClusterAuditConfig:
 			parser = newClusterAuditConfigParser()
 		case types.KindClusterNetworkingConfig:
@@ -294,7 +294,7 @@ func (e *EventsService) NewWatcher(ctx context.Context, watch types.Watch) (type
 		case types.KindRelayServer:
 			parser = newRelayServerParser()
 		case types.KindScopedToken:
-			parser = newScopedTokenParser()
+			parser = newScopedTokenParser(kind.LoadSecrets)
 		case types.KindInferenceModel:
 			parser = newInferenceModelParser()
 		case types.KindInferencePolicy:

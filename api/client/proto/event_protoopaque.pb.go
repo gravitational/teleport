@@ -44,6 +44,7 @@ import (
 	v113 "github.com/gravitational/teleport/api/gen/proto/go/teleport/provisioning/v1"
 	v119 "github.com/gravitational/teleport/api/gen/proto/go/teleport/recordingencryption/v1"
 	v117 "github.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/access/v1"
+	v126 "github.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/joining/v1"
 	v13 "github.com/gravitational/teleport/api/gen/proto/go/teleport/secreports/v1"
 	v122 "github.com/gravitational/teleport/api/gen/proto/go/teleport/subca/v1"
 	v123 "github.com/gravitational/teleport/api/gen/proto/go/teleport/summarizer/v1"
@@ -1002,6 +1003,24 @@ func (x *Event) GetPhase() *v124.Phase {
 	return nil
 }
 
+func (x *Event) GetScopedToken() *v126.ScopedToken {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Resource.(*event_ScopedToken); ok {
+			return x.ScopedToken
+		}
+	}
+	return nil
+}
+
+func (x *Event) GetStaticScopedTokens() *v126.StaticScopedTokens {
+	if x != nil {
+		if x, ok := x.xxx_hidden_Resource.(*event_StaticScopedTokens); ok {
+			return x.StaticScopedTokens
+		}
+	}
+	return nil
+}
+
 func (x *Event) SetType(v Operation) {
 	x.xxx_hidden_Type = v
 }
@@ -1757,6 +1776,22 @@ func (x *Event) SetPhase(v *v124.Phase) {
 		return
 	}
 	x.xxx_hidden_Resource = &event_Phase{v}
+}
+
+func (x *Event) SetScopedToken(v *v126.ScopedToken) {
+	if v == nil {
+		x.xxx_hidden_Resource = nil
+		return
+	}
+	x.xxx_hidden_Resource = &event_ScopedToken{v}
+}
+
+func (x *Event) SetStaticScopedTokens(v *v126.StaticScopedTokens) {
+	if v == nil {
+		x.xxx_hidden_Resource = nil
+		return
+	}
+	x.xxx_hidden_Resource = &event_StaticScopedTokens{v}
 }
 
 func (x *Event) HasResource() bool {
@@ -2519,6 +2554,22 @@ func (x *Event) HasPhase() bool {
 	return ok
 }
 
+func (x *Event) HasScopedToken() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Resource.(*event_ScopedToken)
+	return ok
+}
+
+func (x *Event) HasStaticScopedTokens() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.xxx_hidden_Resource.(*event_StaticScopedTokens)
+	return ok
+}
+
 func (x *Event) ClearResource() {
 	x.xxx_hidden_Resource = nil
 }
@@ -3088,6 +3139,18 @@ func (x *Event) ClearPhase() {
 	}
 }
 
+func (x *Event) ClearScopedToken() {
+	if _, ok := x.xxx_hidden_Resource.(*event_ScopedToken); ok {
+		x.xxx_hidden_Resource = nil
+	}
+}
+
+func (x *Event) ClearStaticScopedTokens() {
+	if _, ok := x.xxx_hidden_Resource.(*event_StaticScopedTokens); ok {
+		x.xxx_hidden_Resource = nil
+	}
+}
+
 const Event_Resource_not_set_case case_Event_Resource = 0
 const Event_ResourceHeader_case case_Event_Resource = 2
 const Event_CertAuthority_case case_Event_Resource = 3
@@ -3183,6 +3246,8 @@ const Event_Classifier_case case_Event_Resource = 98
 const Event_PendingCSRRequest_case case_Event_Resource = 99
 const Event_LLMEndpointQuota_case case_Event_Resource = 100
 const Event_Phase_case case_Event_Resource = 101
+const Event_ScopedToken_case case_Event_Resource = 103
+const Event_StaticScopedTokens_case case_Event_Resource = 104
 
 func (x *Event) WhichResource() case_Event_Resource {
 	if x == nil {
@@ -3377,6 +3442,10 @@ func (x *Event) WhichResource() case_Event_Resource {
 		return Event_LLMEndpointQuota_case
 	case *event_Phase:
 		return Event_Phase_case
+	case *event_ScopedToken:
+		return Event_ScopedToken_case
+	case *event_StaticScopedTokens:
+		return Event_StaticScopedTokens_case
 	default:
 		return Event_Resource_not_set_case
 	}
@@ -3586,6 +3655,10 @@ type Event_builder struct {
 	LLMEndpointQuota *v125.LLMEndpointQuota
 	// Phase is a reusable Beam base image.
 	Phase *v124.Phase
+	// ScopedToken is a scoped join token.
+	ScopedToken *v126.ScopedToken
+	// StaticScopedTokens are scoped static join tokens.
+	StaticScopedTokens *v126.StaticScopedTokens
 	// -- end of xxx_hidden_Resource
 }
 
@@ -3875,6 +3948,12 @@ func (b0 Event_builder) Build() *Event {
 	}
 	if b.Phase != nil {
 		x.xxx_hidden_Resource = &event_Phase{b.Phase}
+	}
+	if b.ScopedToken != nil {
+		x.xxx_hidden_Resource = &event_ScopedToken{b.ScopedToken}
+	}
+	if b.StaticScopedTokens != nil {
+		x.xxx_hidden_Resource = &event_StaticScopedTokens{b.StaticScopedTokens}
 	}
 	return m0
 }
@@ -4371,6 +4450,16 @@ type event_Phase struct {
 	Phase *v124.Phase `protobuf:"bytes,101,opt,name=Phase,proto3,oneof"`
 }
 
+type event_ScopedToken struct {
+	// ScopedToken is a scoped join token.
+	ScopedToken *v126.ScopedToken `protobuf:"bytes,103,opt,name=ScopedToken,proto3,oneof"`
+}
+
+type event_StaticScopedTokens struct {
+	// StaticScopedTokens are scoped static join tokens.
+	StaticScopedTokens *v126.StaticScopedTokens `protobuf:"bytes,104,opt,name=StaticScopedTokens,proto3,oneof"`
+}
+
 func (*event_ResourceHeader) isEvent_Resource() {}
 
 func (*event_CertAuthority) isEvent_Resource() {}
@@ -4559,11 +4648,15 @@ func (*event_LLMEndpointQuota) isEvent_Resource() {}
 
 func (*event_Phase) isEvent_Resource() {}
 
+func (*event_ScopedToken) isEvent_Resource() {}
+
+func (*event_StaticScopedTokens) isEvent_Resource() {}
+
 var File_teleport_legacy_client_proto_event_proto protoreflect.FileDescriptor
 
 const file_teleport_legacy_client_proto_event_proto_rawDesc = "" +
 	"\n" +
-	"(teleport/legacy/client/proto/event.proto\x12\x05proto\x1a'teleport/accesslist/v1/accesslist.proto\x1a?teleport/accessmonitoringrules/v1/access_monitoring_rules.proto\x1a'teleport/autoupdate/v1/autoupdate.proto\x1a\x1cteleport/beams/v1/beam.proto\x1a$teleport/beams/v1/beams_config.proto\x1a\x1dteleport/beams/v1/phase.proto\x1a5teleport/clusterconfig/v1/access_graph_settings.proto\x1a'teleport/crownjewel/v1/crownjewel.proto\x1a#teleport/dbobject/v1/dbobject.proto\x1a1teleport/discoveryconfig/v1/discoveryconfig.proto\x1a7teleport/healthcheckconfig/v1/health_check_config.proto\x1a/teleport/identitycenter/v1/identitycenter.proto\x1a;teleport/kubewaitingcontainer/v1/kubewaitingcontainer.proto\x1a!teleport/legacy/types/types.proto\x1a,teleport/linuxdesktop/v1/linux_desktop.proto\x1a(teleport/llm/v1/llm_endpoint_quota.proto\x1a(teleport/machineid/v1/bot_instance.proto\x1a&teleport/machineid/v1/federation.proto\x1a)teleport/mfa/v1/validated_challenge.proto\x1a)teleport/mfa/v2/validated_challenge.proto\x1a-teleport/notifications/v1/notifications.proto\x1a'teleport/presence/v1/relay_server.proto\x1a+teleport/provisioning/v1/provisioning.proto\x1a:teleport/recordingencryption/v1/recording_encryption.proto\x1a*teleport/scopes/access/v1/assignment.proto\x1a$teleport/scopes/access/v1/role.proto\x1a'teleport/secreports/v1/secreports.proto\x1a/teleport/subca/v1/cert_authority_override.proto\x1a+teleport/subca/v1/pending_csr_request.proto\x1a'teleport/summarizer/v1/summarizer.proto\x1a/teleport/userloginstate/v1/userloginstate.proto\x1a1teleport/userprovisioning/v2/statichostuser.proto\x1a&teleport/usertasks/v1/user_tasks.proto\x1a+teleport/workloadidentity/v1/resource.proto\x1a6teleport/workloadidentity/v1/revocation_resource.proto\"\xe79\n" +
+	"(teleport/legacy/client/proto/event.proto\x12\x05proto\x1a'teleport/accesslist/v1/accesslist.proto\x1a?teleport/accessmonitoringrules/v1/access_monitoring_rules.proto\x1a'teleport/autoupdate/v1/autoupdate.proto\x1a\x1cteleport/beams/v1/beam.proto\x1a$teleport/beams/v1/beams_config.proto\x1a\x1dteleport/beams/v1/phase.proto\x1a5teleport/clusterconfig/v1/access_graph_settings.proto\x1a'teleport/crownjewel/v1/crownjewel.proto\x1a#teleport/dbobject/v1/dbobject.proto\x1a1teleport/discoveryconfig/v1/discoveryconfig.proto\x1a7teleport/healthcheckconfig/v1/health_check_config.proto\x1a/teleport/identitycenter/v1/identitycenter.proto\x1a;teleport/kubewaitingcontainer/v1/kubewaitingcontainer.proto\x1a!teleport/legacy/types/types.proto\x1a,teleport/linuxdesktop/v1/linux_desktop.proto\x1a(teleport/llm/v1/llm_endpoint_quota.proto\x1a(teleport/machineid/v1/bot_instance.proto\x1a&teleport/machineid/v1/federation.proto\x1a)teleport/mfa/v1/validated_challenge.proto\x1a)teleport/mfa/v2/validated_challenge.proto\x1a-teleport/notifications/v1/notifications.proto\x1a'teleport/presence/v1/relay_server.proto\x1a+teleport/provisioning/v1/provisioning.proto\x1a:teleport/recordingencryption/v1/recording_encryption.proto\x1a*teleport/scopes/access/v1/assignment.proto\x1a$teleport/scopes/access/v1/role.proto\x1a&teleport/scopes/joining/v1/token.proto\x1a'teleport/secreports/v1/secreports.proto\x1a/teleport/subca/v1/cert_authority_override.proto\x1a+teleport/subca/v1/pending_csr_request.proto\x1a'teleport/summarizer/v1/summarizer.proto\x1a/teleport/userloginstate/v1/userloginstate.proto\x1a1teleport/userprovisioning/v2/statichostuser.proto\x1a&teleport/usertasks/v1/user_tasks.proto\x1a+teleport/workloadidentity/v1/resource.proto\x1a6teleport/workloadidentity/v1/revocation_resource.proto\"\x96;\n" +
 	"\x05Event\x12$\n" +
 	"\x04Type\x18\x01 \x01(\x0e2\x10.proto.OperationR\x04Type\x12?\n" +
 	"\x0eResourceHeader\x18\x02 \x01(\v2\x15.types.ResourceHeaderH\x00R\x0eResourceHeader\x12>\n" +
@@ -4674,7 +4767,9 @@ const file_teleport_legacy_client_proto_event_proto_rawDesc = "" +
 	"Classifier\x12T\n" +
 	"\x11PendingCSRRequest\x18c \x01(\v2$.teleport.subca.v1.PendingCSRRequestH\x00R\x11PendingCSRRequest\x12O\n" +
 	"\x10LLMEndpointQuota\x18d \x01(\v2!.teleport.llm.v1.LLMEndpointQuotaH\x00R\x10LLMEndpointQuota\x120\n" +
-	"\x05Phase\x18e \x01(\v2\x18.teleport.beams.v1.PhaseH\x00R\x05PhaseB\n" +
+	"\x05Phase\x18e \x01(\v2\x18.teleport.beams.v1.PhaseH\x00R\x05Phase\x12K\n" +
+	"\vScopedToken\x18g \x01(\v2'.teleport.scopes.joining.v1.ScopedTokenH\x00R\vScopedToken\x12`\n" +
+	"\x12StaticScopedTokens\x18h \x01(\v2..teleport.scopes.joining.v1.StaticScopedTokensH\x00R\x12StaticScopedTokensB\n" +
 	"\n" +
 	"\bResourceJ\x04\b\a\x10\bJ\x04\b1\x102J\x04\b?\x10@J\x04\bD\x10EJ\x04\bX\x10YJ\x04\bV\x10WR\x12ExternalCloudAuditR\x0eStaticHostUserR\x13AutoUpdateAgentPlanR\x0fWorkloadClusterR\rAppAuthConfig**\n" +
 	"\tOperation\x12\b\n" +
@@ -4779,6 +4874,8 @@ var file_teleport_legacy_client_proto_event_proto_goTypes = []any{
 	(*v122.PendingCSRRequest)(nil),              // 90: teleport.subca.v1.PendingCSRRequest
 	(*v125.LLMEndpointQuota)(nil),               // 91: teleport.llm.v1.LLMEndpointQuota
 	(*v124.Phase)(nil),                          // 92: teleport.beams.v1.Phase
+	(*v126.ScopedToken)(nil),                    // 93: teleport.scopes.joining.v1.ScopedToken
+	(*v126.StaticScopedTokens)(nil),             // 94: teleport.scopes.joining.v1.StaticScopedTokens
 }
 var file_teleport_legacy_client_proto_event_proto_depIdxs = []int32{
 	0,  // 0: proto.Event.Type:type_name -> proto.Operation
@@ -4876,11 +4973,13 @@ var file_teleport_legacy_client_proto_event_proto_depIdxs = []int32{
 	90, // 92: proto.Event.PendingCSRRequest:type_name -> teleport.subca.v1.PendingCSRRequest
 	91, // 93: proto.Event.LLMEndpointQuota:type_name -> teleport.llm.v1.LLMEndpointQuota
 	92, // 94: proto.Event.Phase:type_name -> teleport.beams.v1.Phase
-	95, // [95:95] is the sub-list for method output_type
-	95, // [95:95] is the sub-list for method input_type
-	95, // [95:95] is the sub-list for extension type_name
-	95, // [95:95] is the sub-list for extension extendee
-	0,  // [0:95] is the sub-list for field type_name
+	93, // 95: proto.Event.ScopedToken:type_name -> teleport.scopes.joining.v1.ScopedToken
+	94, // 96: proto.Event.StaticScopedTokens:type_name -> teleport.scopes.joining.v1.StaticScopedTokens
+	97, // [97:97] is the sub-list for method output_type
+	97, // [97:97] is the sub-list for method input_type
+	97, // [97:97] is the sub-list for extension type_name
+	97, // [97:97] is the sub-list for extension extendee
+	0,  // [0:97] is the sub-list for field type_name
 }
 
 func init() { file_teleport_legacy_client_proto_event_proto_init() }
@@ -4983,6 +5082,8 @@ func file_teleport_legacy_client_proto_event_proto_init() {
 		(*event_PendingCSRRequest)(nil),
 		(*event_LLMEndpointQuota)(nil),
 		(*event_Phase)(nil),
+		(*event_ScopedToken)(nil),
+		(*event_StaticScopedTokens)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

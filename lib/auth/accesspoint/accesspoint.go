@@ -80,6 +80,7 @@ type Config struct {
 	BotInstance             services.BotInstance
 	ClusterConfig           services.ClusterConfiguration
 	StaticScopedToken       services.StaticScopedTokenService
+	ScopedToken             services.ScopedTokenUpstream
 	CrownJewels             services.CrownJewels
 	DatabaseObjects         services.DatabaseObjects
 	DatabaseServices        services.DatabaseServices
@@ -174,6 +175,7 @@ func NewCache(cfg Config) (*cache.Cache, error) {
 		BeamsConfig:             cfg.BeamsConfig,
 		ClusterConfig:           cfg.ClusterConfig,
 		StaticScopedToken:       cfg.StaticScopedToken,
+		ScopedToken:             cfg.ScopedToken,
 		AutoUpdateService:       cfg.AutoUpdateService,
 		CrownJewels:             cfg.CrownJewels,
 		DatabaseObjects:         cfg.DatabaseObjects,

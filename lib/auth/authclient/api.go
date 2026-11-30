@@ -1579,6 +1579,9 @@ type Cache interface {
 
 	// LLMEndpointQuotaGetter defines interface for getting LLM endpoint quotas.
 	services.LLMEndpointQuotaGetter
+
+	// ScopedTokenUpstream reads ScopedToken resources.
+	services.ScopedTokenUpstream
 }
 
 type NodeWrapper struct {

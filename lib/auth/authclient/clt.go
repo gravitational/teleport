@@ -2138,6 +2138,7 @@ type ClientI interface {
 	services.ScopedAccessClientGetter
 	services.SubCAServiceGetter
 	services.StaticHostUser
+	services.ScopedTokenUpstream
 
 	// ListUnifiedInstances returns a paginated list of unified instances (teleport instances and bot instances).
 	ListUnifiedInstances(ctx context.Context, req *inventoryv1.ListUnifiedInstancesRequest) (*inventoryv1.ListUnifiedInstancesResponse, error)

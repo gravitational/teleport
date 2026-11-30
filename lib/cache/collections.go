@@ -77,6 +77,7 @@ type collections struct {
 	byKind map[resourceKind]collectionHandler
 
 	provisionTokens                    *collection[types.ProvisionToken, provisionTokenIndex]
+	scopedTokens                       *collection[*joiningv1.ScopedToken, scopedTokenIndex]
 	staticTokens                       *collection[types.StaticTokens, staticTokensIndex]
 	staticScopedTokens                 *collection[*joiningv1.StaticScopedTokens, staticScopedTokensIndex]
 	certAuthorities                    *collection[types.CertAuthority, certAuthorityIndex]
@@ -204,6 +205,14 @@ func setupCollections(c Config) (*collections, error) {
 
 			out.provisionTokens = collect
 			out.byKind[resourceKind] = out.provisionTokens
+		case types.KindScopedToken:
+			collect, err := newScopedTokensCollection(c.ScopedToken, watch)
+			if err != nil {
+				return nil, trace.Wrap(err)
+			}
+
+			out.scopedTokens = collect
+			out.byKind[resourceKind] = out.scopedTokens
 		case types.KindStaticTokens:
 			collect, err := newStaticTokensCollection(c.ClusterConfig, watch)
 			if err != nil {

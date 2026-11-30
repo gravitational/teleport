@@ -218,11 +218,12 @@ func (s *Server) getProvisionToken(ctx context.Context, name string) (provision.
 		}
 	}
 
-	res, err := s.cfg.ScopedTokenService.GetScopedToken(ctx, joiningv1.GetScopedTokenRequest_builder{
+	getReq := joiningv1.GetScopedTokenRequest_builder{
 		Name:       qn.Name,
 		Scope:      qn.Scope,
 		WithSecret: true,
-	}.Build())
+	}.Build()
+	fetched, err := s.cfg.ScopedTokenService.GetScopedToken(ctx, getReq)
 	if err != nil {
 		if trace.IsNotFound(err) {
 			return nil, trace.AccessDenied("token expired or not found")
@@ -230,12 +231,11 @@ func (s *Server) getProvisionToken(ctx context.Context, name string) (provision.
 
 		return nil, trace.Wrap(err)
 	}
-
-	if err := joining.ValidateTokenForUse(res.GetToken(), s.cfg.ScopesFeatures); err != nil {
+	if err := joining.ValidateTokenForUse(fetched, s.cfg.ScopesFeatures); err != nil {
 		return nil, trace.Wrap(err)
 	}
 
-	token, err := joining.NewToken(res.GetToken())
+	token, err := joining.NewToken(fetched)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}

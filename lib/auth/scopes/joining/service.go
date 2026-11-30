@@ -151,7 +151,7 @@ func (s *Server) DeleteScopedToken(ctx context.Context, req *scopedjoiningv1.Del
 	}
 
 	// fetch the token so we can determine the resource scope
-	preAuthzRes, err := s.backend.GetScopedToken(ctx, scopedjoiningv1.GetScopedTokenRequest_builder{
+	preAuthzToken, err := s.backend.GetScopedToken(ctx, scopedjoiningv1.GetScopedTokenRequest_builder{
 		Name:  req.GetName(),
 		Scope: req.GetScope(),
 	}.Build())
@@ -160,11 +160,11 @@ func (s *Server) DeleteScopedToken(ctx context.Context, req *scopedjoiningv1.Del
 	}
 
 	// capture token to be used in deferred event emission
-	tokenForEvent = preAuthzRes.GetToken()
-	if _, err := authzContext.CheckerContext.Decision(ctx, preAuthzRes.GetToken().GetScope(), func(checker *services.ScopedAccessChecker) error {
+	tokenForEvent = preAuthzToken
+	if _, err := authzContext.CheckerContext.Decision(ctx, preAuthzToken.GetScope(), func(checker *services.ScopedAccessChecker) error {
 		return checker.CheckAccessToRules(&ruleCtx, scopedaccess.KindScopedToken, scopedaccess.Delete)
 	}); err != nil {
-		s.logger.WarnContext(ctx, "user does not have permission to delete scoped tokens in the requested scope", "user", authzContext.User.GetName(), "scope", preAuthzRes.GetToken().GetScope())
+		s.logger.WarnContext(ctx, "user does not have permission to delete scoped tokens in the requested scope", "user", authzContext.User.GetName(), "scope", preAuthzToken.GetScope())
 		return nil, trace.Wrap(err)
 	}
 
@@ -193,20 +193,22 @@ func (s *Server) GetScopedToken(ctx context.Context, req *scopedjoiningv1.GetSco
 		return nil, trace.Wrap(err)
 	}
 
-	preAuthzRes, err := s.backend.GetScopedToken(ctx, req)
+	preAuthzToken, err := s.backend.GetScopedToken(ctx, req)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
 
-	if _, err := authzContext.CheckerContext.Decision(ctx, preAuthzRes.GetToken().GetScope(), func(checker *services.ScopedAccessChecker) error {
+	if _, err := authzContext.CheckerContext.Decision(ctx, preAuthzToken.GetScope(), func(checker *services.ScopedAccessChecker) error {
 		return checker.CheckAccessToRules(&ruleCtx, scopedaccess.KindScopedToken, readVerb)
 	}); err != nil {
-		s.logger.WarnContext(ctx, "user does not have permission to read scoped tokens in the requested scope", "user", authzContext.User.GetName(), "scope", preAuthzRes.GetToken().GetScope())
+		s.logger.WarnContext(ctx, "user does not have permission to read scoped tokens in the requested scope", "user", authzContext.User.GetName(), "scope", preAuthzToken.GetScope())
 		return nil, trace.Wrap(err)
 	}
 
-	res := preAuthzRes
-	return res, trace.Wrap(err)
+	token := preAuthzToken
+	return scopedjoiningv1.GetScopedTokenResponse_builder{
+		Token: token,
+	}.Build(), trace.Wrap(err)
 }
 
 func makeCursor(token *scopedjoiningv1.ScopedToken) string {
@@ -366,8 +368,8 @@ func (s *Server) UpdateScopedToken(ctx context.Context, req *scopedjoiningv1.Upd
 		return nil, trace.Wrap(err)
 	}
 
-	if apiscopes.Compare(req.GetToken().GetScope(), extant.GetToken().GetScope()) != apiscopes.Equivalent {
-		return nil, trace.BadParameter("cannot modify the resource scope of scoped token %q (%q -> %q)", req.GetToken().GetMetadata().GetName(), extant.GetToken().GetScope(), req.GetToken().GetScope())
+	if apiscopes.Compare(req.GetToken().GetScope(), extant.GetScope()) != apiscopes.Equivalent {
+		return nil, trace.BadParameter("cannot modify the resource scope of scoped token %q (%q -> %q)", req.GetToken().GetMetadata().GetName(), extant.GetScope(), req.GetToken().GetScope())
 	}
 
 	if _, err := authzContext.CheckerContext.Decision(ctx, req.GetToken().GetScope(), func(checker *services.ScopedAccessChecker) error {

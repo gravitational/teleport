@@ -42,6 +42,7 @@ import "teleport/provisioning/v1/provisioning.proto";
 import "teleport/recordingencryption/v1/recording_encryption.proto";
 import "teleport/scopes/access/v1/assignment.proto";
 import "teleport/scopes/access/v1/role.proto";
+import "teleport/scopes/joining/v1/token.proto";
 import "teleport/secreports/v1/secreports.proto";
 import "teleport/subca/v1/cert_authority_override.proto";
 import "teleport/subca/v1/pending_csr_request.proto";
@@ -277,5 +278,9 @@ message Event {
     teleport.llm.v1.LLMEndpointQuota LLMEndpointQuota = 100;
     // Phase is a reusable Beam base image.
     teleport.beams.v1.Phase Phase = 101;
+    // ScopedToken is a scoped join token.
+    teleport.scopes.joining.v1.ScopedToken ScopedToken = 103;
+    // StaticScopedTokens are scoped static join tokens.
+    teleport.scopes.joining.v1.StaticScopedTokens StaticScopedTokens = 104;
   }
 }

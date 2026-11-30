@@ -6727,7 +6727,7 @@ func NewGRPCServer(cfg GRPCServerConfig) (*GRPCServer, error) {
 			ScopedAuthorizer:   cfg.ScopedAuthorizer,
 			AuthService:        cfg.AuthServer,
 			FIPS:               cfg.AuthServer.fips,
-			ScopedTokenService: cfg.AuthServer.Services,
+			ScopedTokenService: cfg.AuthServer,
 			OracleHTTPClient:   cfg.OracleHTTPClient,
 			Modules:            cfg.AuthServer.modules,
 			Emitter:            cfg.Emitter,

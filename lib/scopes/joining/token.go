@@ -30,6 +30,7 @@ import (
 	"time"
 
 	"github.com/gravitational/trace"
+	"google.golang.org/protobuf/proto"
 
 	joiningv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/scopes/joining/v1"
 	apiscopes "github.com/gravitational/teleport/api/scopes"
@@ -1011,6 +1012,10 @@ func ValidateTokenUpdate(oldToken *joiningv1.ScopedToken, newToken *joiningv1.Sc
 		return trace.BadParameter("cannot modify usage mode of existing scoped token %s from usage mode %s to %s", tokenName, oldToken.GetSpec().GetUsageMode(), newToken.GetSpec().GetUsageMode())
 	}
 
+	if oldToken.GetSpec().GetJoinMethod() != newToken.GetSpec().GetJoinMethod() {
+		return trace.BadParameter("cannot modify join_method of existing scoped token %s from join_method %s to %s", tokenName, oldToken.GetSpec().GetJoinMethod(), newToken.GetSpec().GetJoinMethod())
+	}
+
 	// If the new Token does not have a status, this should indicate that the status was not sent, meaning no change to the underlying secret
 	if newToken.GetStatus() != nil && oldToken.GetStatus().GetSecret() != newToken.GetStatus().GetSecret() {
 		return trace.BadParameter("cannot modify secret of existing scoped token %s", tokenName)
@@ -1742,4 +1747,42 @@ func DecodeScopedToken(token string) (name string, secret string, ok bool) {
 	}
 
 	return name, string(s), true
+}
+
+// RemoveSecretsFromScopedToken removes all secret values from a scoped token. This operation
+// mutates the given [*joiningv1.ScopedToken].
+func RemoveSecretsFromScopedToken(token *joiningv1.ScopedToken) {
+	if token == nil {
+		return
+	}
+
+	if ob := token.GetSpec().GetBoundKeypair().GetOnboarding(); ob != nil {
+		ob.SetRegistrationSecret("")
+	}
+
+	if token.HasStatus() {
+		token.GetStatus().SetSecret("")
+
+		if token.GetStatus().GetUsage().GetBoundKeypair() != nil {
+			token.GetStatus().GetUsage().GetBoundKeypair().SetRegistrationSecret("")
+		}
+	}
+}
+
+// StaticScopedTokensWithoutSecrets returns a copy of the given [*joiningv1.StaticScopedTokens]
+// with secrets removed from every token.
+func StaticScopedTokensWithoutSecrets(tokens *joiningv1.StaticScopedTokens) *joiningv1.StaticScopedTokens {
+	out := proto.CloneOf(tokens)
+	for _, token := range out.GetSpec().GetTokens() {
+		RemoveSecretsFromScopedToken(token)
+	}
+	return out
+}
+
+// ScopedTokenWithoutSecrets returns a copy of the given [*joiningv1.ScopedToken]
+// with secrets removed.
+func ScopedTokenWithoutSecrets(token *joiningv1.ScopedToken) *joiningv1.ScopedToken {
+	out := proto.CloneOf(token)
+	RemoveSecretsFromScopedToken(out)
+	return out
 }

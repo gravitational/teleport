@@ -168,8 +168,9 @@ func ForAuth(cfg Config) Config {
 		{Kind: types.KindSessionRecordingConfig},
 		{Kind: types.KindUIConfig},
 		{Kind: types.KindStaticTokens},
-		{Kind: types.KindStaticScopedTokens},
+		{Kind: types.KindStaticScopedTokens, LoadSecrets: true},
 		{Kind: types.KindToken},
+		{Kind: types.KindScopedToken, LoadSecrets: true, ScopeFilter: allScopes},
 		{Kind: types.KindUser},
 		{Kind: types.KindRole},
 		{Kind: scopedaccess.KindScopedRole},
@@ -871,6 +872,8 @@ type Config struct {
 	SubCAService services.SubCAServiceGetter
 	// LLMEndpointQuotaService reads LLM endpoint quota resources.
 	LLMEndpointQuotaService services.LLMEndpointQuotaGetter
+	// ScopedToken reads scoped token resources.
+	ScopedToken services.ScopedTokenUpstream
 }
 
 // CheckAndSetDefaults checks parameters and sets default values
