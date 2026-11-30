@@ -149,6 +149,7 @@ func (c *connector) getKerberosConnector(ctx context.Context, sessionCtx *common
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
+	defer kc.Destroy()
 	dbAuth, err := c.getAuth(sessionCtx, kc)
 	if err != nil {
 		return nil, trace.Wrap(err)
