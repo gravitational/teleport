@@ -28,7 +28,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
-	"crypto/x509/pkix"
 	"encoding/pem"
 	"errors"
 	"io"
@@ -679,13 +678,13 @@ func (m *Manager) newSSHKeyPair(ctx context.Context, alg cryptosuites.Algorithm)
 }
 
 // NewTLSKeyPair creates a new TLS keypair in the keystore backend and returns it.
-func (m *Manager) NewTLSKeyPair(ctx context.Context, clusterName string, purpose cryptosuites.KeyPurpose) (*types.TLSKeyPair, error) {
-	alg, err := cryptosuites.AlgorithmForKey(ctx, m.currentSuiteGetter, purpose)
+func (m *Manager) NewTLSKeyPair(ctx context.Context, caID types.CertAuthID) (*types.TLSKeyPair, error) {
+	alg, err := cryptosuites.AlgorithmForKey(ctx, m.currentSuiteGetter, tlsCAKeyPurpose(caID.Type))
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
 	createCounter.WithLabelValues(keyTypeTLS, m.backendForNewKeys.name(), alg.String()).Inc()
-	key, err := m.newTLSKeyPair(ctx, clusterName, alg)
+	key, err := m.newTLSKeyPair(ctx, caID, alg)
 	if err != nil {
 		createErrorCounter.WithLabelValues(keyTypeTLS, m.backendForNewKeys.name(), alg.String()).Inc()
 		return nil, trace.Wrap(err)
@@ -693,7 +692,31 @@ func (m *Manager) NewTLSKeyPair(ctx context.Context, clusterName string, purpose
 	return key, nil
 }
 
-func (m *Manager) newTLSKeyPair(ctx context.Context, clusterName string, alg cryptosuites.Algorithm) (*types.TLSKeyPair, error) {
+func tlsCAKeyPurpose(caType types.CertAuthType) cryptosuites.KeyPurpose {
+	switch caType {
+	case types.UserCA:
+		return cryptosuites.UserCATLS
+	case types.HostCA:
+		return cryptosuites.HostCATLS
+	case types.DatabaseCA:
+		return cryptosuites.DatabaseCATLS
+	case types.DatabaseClientCA:
+		return cryptosuites.DatabaseClientCATLS
+	case types.SAMLIDPCA:
+		return cryptosuites.SAMLIdPCATLS
+	case types.SPIFFECA:
+		return cryptosuites.SPIFFECATLS
+	case types.AWSRACA:
+		return cryptosuites.AWSRACATLS
+	case types.WindowsCA:
+		return cryptosuites.WindowsCARDP
+	case types.AppClientCA:
+		return cryptosuites.AppClientCATLS
+	}
+	return cryptosuites.KeyPurposeUnspecified
+}
+
+func (m *Manager) newTLSKeyPair(ctx context.Context, caID types.CertAuthID, alg cryptosuites.Algorithm) (*types.TLSKeyPair, error) {
 	tlsKey, signer, err := m.backendForNewKeys.generateSigner(ctx, alg)
 	if err != nil {
 		return nil, trace.Wrap(err)
@@ -705,12 +728,9 @@ func (m *Manager) newTLSKeyPair(ctx context.Context, clusterName string, alg cry
 			keyType: keyTypeTLS,
 			store:   m.backendForNewKeys.name(),
 		},
-		Entity: pkix.Name{
-			CommonName:   clusterName,
-			Organization: []string{clusterName},
-		},
-		TTL:   defaults.CATTL,
-		Clock: m.clock,
+		Entity: tlsca.CASubject(caID),
+		TTL:    defaults.CATTL,
+		Clock:  m.clock,
 	})
 	if err != nil {
 		return nil, trace.Wrap(err)

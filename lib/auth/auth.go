@@ -9459,7 +9459,7 @@ func newKeySet(ctx context.Context, keyStore *keystore.Manager, caID types.CertA
 		types.AWSRACA,
 		types.WindowsCA,
 		types.AppClientCA:
-		tlsKeyPair, err := keyStore.NewTLSKeyPair(ctx, caID.ClusterName, tlsCAKeyPurpose(caID.Type))
+		tlsKeyPair, err := keyStore.NewTLSKeyPair(ctx, caID)
 		if err != nil {
 			return keySet, trace.Wrap(err)
 		}
@@ -9492,30 +9492,6 @@ func sshCAKeyPurpose(caType types.CertAuthType) cryptosuites.KeyPurpose {
 		return cryptosuites.HostCASSH
 	case types.OpenSSHCA:
 		return cryptosuites.OpenSSHCASSH
-	}
-	return cryptosuites.KeyPurposeUnspecified
-}
-
-func tlsCAKeyPurpose(caType types.CertAuthType) cryptosuites.KeyPurpose {
-	switch caType {
-	case types.UserCA:
-		return cryptosuites.UserCATLS
-	case types.HostCA:
-		return cryptosuites.HostCATLS
-	case types.DatabaseCA:
-		return cryptosuites.DatabaseCATLS
-	case types.DatabaseClientCA:
-		return cryptosuites.DatabaseClientCATLS
-	case types.SAMLIDPCA:
-		return cryptosuites.SAMLIdPCATLS
-	case types.SPIFFECA:
-		return cryptosuites.SPIFFECATLS
-	case types.AWSRACA:
-		return cryptosuites.AWSRACATLS
-	case types.WindowsCA:
-		return cryptosuites.WindowsCARDP
-	case types.AppClientCA:
-		return cryptosuites.AppClientCATLS
 	}
 	return cryptosuites.KeyPurposeUnspecified
 }

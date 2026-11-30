@@ -20,7 +20,6 @@ package auth
 
 import (
 	"context"
-	"crypto/x509/pkix"
 	"fmt"
 	"time"
 
@@ -398,12 +397,9 @@ func (a *Server) startNewRotation(ctx context.Context, req rotationReq, ca types
 		if len(activeKeys.TLS) > 0 {
 			tlsCert, err := tlsca.GenerateSelfSignedCAWithConfig(tlsca.GenerateCAConfig{
 				Signer: signer,
-				Entity: pkix.Name{
-					CommonName:   ca.GetClusterName(),
-					Organization: []string{ca.GetClusterName()},
-				},
-				TTL:   defaults.CATTL,
-				Clock: req.clock,
+				Entity: tlsca.CASubject(ca.GetID()),
+				TTL:    defaults.CATTL,
+				Clock:  req.clock,
 			})
 			if err != nil {
 				return trace.Wrap(err)

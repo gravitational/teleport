@@ -37,6 +37,7 @@ import (
 	"slices"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gravitational/trace"
 	"github.com/jonboulle/clockwork"
@@ -1397,6 +1398,44 @@ func (id *Identity) Subject() (pkix.Name, error) {
 	}
 
 	return subject, nil
+}
+
+// CASubject returns a filled in certificate subject
+// for the given CertAuthID.
+func CASubject(id types.CertAuthID) pkix.Name {
+	subject := pkix.Name{
+		CommonName:   id.ClusterName,
+		Organization: []string{id.ClusterName},
+	}
+
+	// Only additional CAs set their names to the ST field.
+	// Default CAs' name always match the cluster name and
+	// their certificates remain identical from the ones before
+	// the additional CA implementation.
+	if id.IsAdditional() {
+		caName := id.CAName()
+
+		// RFC 5280 limits the ST (stateOrProvinceName) attribute to 128
+		// characters. Because additional CA names have no length limit,
+		// and this attribute is only informative, we truncate the name to
+		// fit the spec. Nothing should read the CA name back from ST.
+		// Two names that collide after truncation still produce distinct
+		// subjects: tlsca.GenerateSelfSignedCAWithConfig sets a random
+		// serialNumber attribute on every CA certificate.
+		if len(caName) > 128 {
+			caName = caName[:128]
+		}
+
+		// In the unlikely event of the name containing a multi-byte
+		// character (UTF-8), ensure we don't truncate it in half.
+		for len(caName) > 0 && !utf8.ValidString(caName) {
+			caName = caName[:len(caName)-1]
+		}
+
+		subject.Province = []string{caName}
+	}
+
+	return subject
 }
 
 // IdentityFromCert returns the identity encoded in cert, including when the
