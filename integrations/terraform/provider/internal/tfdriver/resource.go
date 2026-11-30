@@ -79,6 +79,8 @@ type ResourceType[T any, I Identifier] struct {
 	ResourceRevision func(*T) string
 	// Identifier represents the way to uniquely identify the Teleport resource.
 	Identifier IdentifierPolicy[T, I]
+	// Validator validates the resource config
+	Validator func(context.Context, resource.ValidateConfigRequest, *resource.ValidateConfigResponse)
 }
 
 // Schema returns the resource schema.
@@ -163,6 +165,14 @@ func (r Resource[T, I]) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	}
 
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+func (r Resource[T, I]) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	if r.resource.Validator == nil {
+		return
+	}
+
+	r.resource.Validator(ctx, req, resp)
 }
 
 // Create creates the Teleport resource.

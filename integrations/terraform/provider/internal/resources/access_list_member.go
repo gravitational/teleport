@@ -16,10 +16,12 @@ package resources
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	accesslistv1 "github.com/gravitational/teleport/api/gen/proto/go/teleport/accesslist/v1"
@@ -29,6 +31,7 @@ import (
 
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/teleport"
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfdriver"
+	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfvalidate"
 	schemav1 "github.com/gravitational/teleport/integrations/terraform/tfschema/accesslist/v1"
 )
 
@@ -101,5 +104,29 @@ func NewAccessListMemberResourceType() tfdriver.ResourceType[accesslist.AccessLi
 		ResourceRevision: func(st *accesslist.AccessListMember) string {
 			return st.GetMetadata().Revision
 		},
+		Validator: validateAccessListMember,
 	}
+}
+
+// validateAccessListMember rejects configs Teleport would rewrite.
+// CaSD: api/types/accesslist/member.go:122
+// Conversion: api/types/accesslist/convert/v1/member.go
+func validateAccessListMember(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	c := tfvalidate.New(ctx, req, resp)
+	spec := path.Root("spec")
+
+	// spec.expires: the zero time and the Unix epoch become a nil proto
+	// timestamp, read back as null. Other values are read back in UTC with
+	// second precision. Both conflict with the config.
+	p := spec.AtName("expires")
+	if raw, t, ok := c.Time(p); ok && (t.IsZero() || t.Unix() == 0) {
+		c.Error(p, "Dropped spec.expires",
+			fmt.Sprintf("expires %q is treated as unset by Teleport and read back as null, remove it", raw))
+	} else {
+		c.CheckCanonicalTime(p, "Non-canonical spec.expires")
+	}
+
+	// spec.membership_kind: unknown enum values are read back as 0, which
+	// conflicts with the config.
+	c.CheckEnum(spec.AtName("membership_kind"), accesslistv1.MembershipKind_name, "Invalid membership_kind")
 }

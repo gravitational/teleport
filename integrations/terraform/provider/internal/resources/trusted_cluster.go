@@ -15,13 +15,18 @@
 package resources
 
 import (
+	"context"
+	"fmt"
+
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/gravitational/teleport/api/types"
 
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/teleport"
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfdriver"
+	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfvalidate"
 	"github.com/gravitational/teleport/integrations/terraform/tfschema"
 )
 
@@ -61,5 +66,22 @@ func NewTrustedClusterResourceType() tfdriver.ResourceType[types.TrustedClusterV
 		ResourceRevision: func(st *types.TrustedClusterV2) string {
 			return st.GetMetadata().Revision
 		},
+		Validator: validateTrustedCluster,
+	}
+}
+
+// validateTrustedCluster rejects configs Teleport would rewrite.
+// CaSD: api/types/trustedcluster.go:90
+func validateTrustedCluster(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	c := tfvalidate.New(ctx, req, resp)
+	spec := path.Root("spec")
+
+	// spec.tunnel_addr: CaSD replaces "" with spec.web_proxy_addr, which
+	// conflicts with an explicit "".
+	p := spec.AtName("tunnel_addr")
+	proxyAddr := c.String(spec.AtName("web_proxy_addr"))
+	if tfvalidate.IsEmpty(c.String(p)) && tfvalidate.IsNonEmpty(proxyAddr) {
+		c.Error(p, "Empty spec.tunnel_addr",
+			fmt.Sprintf("spec.tunnel_addr must not be empty when spec.web_proxy_addr is set, because it would be replaced by %q. Remove spec.tunnel_addr or set it explicitly.", proxyAddr.ValueString()))
 	}
 }

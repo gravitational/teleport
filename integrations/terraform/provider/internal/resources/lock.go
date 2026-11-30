@@ -15,13 +15,17 @@
 package resources
 
 import (
+	"context"
+
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/gravitational/teleport/api/types"
 
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/teleport"
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfdriver"
+	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfvalidate"
 	"github.com/gravitational/teleport/integrations/terraform/tfschema"
 )
 
@@ -61,5 +65,16 @@ func NewLockResourceType() tfdriver.ResourceType[types.LockV2, tfdriver.NameIden
 		ResourceRevision: func(st *types.LockV2) string {
 			return st.GetMetadata().Revision
 		},
+		Validator: validateLock,
 	}
+}
+
+// validateLock rejects configs Teleport would rewrite.
+// CaSD: api/types/lock.go:200
+func validateLock(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	c := tfvalidate.New(ctx, req, resp)
+
+	// spec.expires: sent as a proto timestamp and read back in UTC with
+	// second precision, which conflicts with any other representation.
+	c.CheckCanonicalTime(path.Root("spec").AtName("expires"), "Non-canonical spec.expires")
 }

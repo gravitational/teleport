@@ -15,13 +15,18 @@
 package resources
 
 import (
+	"context"
+	"math"
+
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/gravitational/teleport/api/types"
 
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/teleport"
 	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfdriver"
+	"github.com/gravitational/teleport/integrations/terraform/provider/internal/tfvalidate"
 	"github.com/gravitational/teleport/integrations/terraform/tfschema"
 )
 
@@ -61,5 +66,18 @@ func NewDynamicWindowsDesktopResourceType() tfdriver.ResourceType[types.DynamicW
 		ResourceRevision: func(st *types.DynamicWindowsDesktopV1) string {
 			return st.GetMetadata().Revision
 		},
+		Validator: validateDynamicWindowsDesktop,
 	}
+}
+
+// validateDynamicWindowsDesktop rejects configs Teleport would rewrite.
+// CaSD: api/types/desktop.go:205
+func validateDynamicWindowsDesktop(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	c := tfvalidate.New(ctx, req, resp)
+	screenSize := path.Root("spec").AtName("screen_size")
+
+	// spec.screen_size.{width,height}: uint32 in Teleport, the conversion
+	// wraps out-of-range values into a different value.
+	c.CheckRange(screenSize.AtName("width"), 0, math.MaxUint32, "Screen size out of range")
+	c.CheckRange(screenSize.AtName("height"), 0, math.MaxUint32, "Screen size out of range")
 }
