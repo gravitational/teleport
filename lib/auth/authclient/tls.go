@@ -22,6 +22,7 @@ import (
 	"crypto/x509"
 	"log/slog"
 	"math"
+	"slices"
 
 	"github.com/gravitational/trace"
 
@@ -145,7 +146,7 @@ func getCACerts(ctx context.Context, client CAGetter, clusterName string, caType
 		for _, caType := range caTypes {
 			ca, err := client.GetCertAuthority(
 				ctx,
-				types.CertAuthID{Type: caType, ClusterName: clusterName},
+				types.CertAuthIDFor(caType, clusterName, clusterName),
 				false)
 			if err != nil {
 				return nil, trace.Wrap(err)
@@ -155,7 +156,9 @@ func getCACerts(ctx context.Context, client CAGetter, clusterName string, caType
 		}
 	}
 
-	return authorities, nil
+	return slices.DeleteFunc(authorities, func(ca types.CertAuthority) bool {
+		return ca.GetID().IsAdditional()
+	}), nil
 }
 
 // WithClusterCAs returns a TLS hello callback that returns a copy of the provided
