@@ -25,6 +25,7 @@ import (
 	"github.com/gravitational/trace"
 
 	"github.com/gravitational/teleport/lib/httplib/sse"
+	llmquota "github.com/gravitational/teleport/lib/llm/quota"
 	llmerrors "github.com/gravitational/teleport/lib/srv/app/llm/errors"
 	llmrecorder "github.com/gravitational/teleport/lib/srv/app/llm/recorder"
 	"github.com/gravitational/teleport/lib/utils"
@@ -50,29 +51,39 @@ func (Endpoint) MarshalError(err error) []byte {
 }
 
 // ParseUsage implements [llmrecorder.Endpoint].
-func (Endpoint) ParseUsage(body []byte) (int, int, error) {
+func (Endpoint) ParseUsage(body []byte) (*llmquota.Usage, error) {
 	var result messagesAPIResult
 	if err := utils.FastUnmarshal(body, &result); err != nil {
-		return 0, 0, trace.Wrap(err)
+		return nil, trace.Wrap(err)
 	}
-	return result.Usage.InputTokens, result.Usage.OutputTokens, nil
+	return &llmquota.Usage{
+		InputTokens:  uint(result.Usage.InputTokens),
+		OutputTokens: uint(result.Usage.OutputTokens),
+	}, nil
 }
 
 // ProcessSSE implements [llmrecorder.Endpoint].
-func (Endpoint) ProcessSSE(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (int, int, error) {
+func (Endpoint) ProcessSSE(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (*llmquota.Usage, error) {
 	return processSSEEvents(ctx, log, r, w)
 }
 
-func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (int, int, error) {
+// processSSEEvents processes Messages API streaming (SSE) events.
+//
+// A successful response needs to:
+//   - Have sent one `message_start` event.
+//   - At least one `message_delta` event.
+//   - Final event must be `message_stop`.
+func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (*llmquota.Usage, error) {
 	defer r.Close()
 
 	var (
-		inputTokensCount  int
-		outputTokensCount int
+		inputTokens  *int
+		outputTokens *int
+		done         bool
 	)
 	for event, err := range sse.ReadEvents(r) {
 		if err != nil {
-			return inputTokensCount, outputTokensCount, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 
 		switch event.Event {
@@ -86,7 +97,7 @@ func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w 
 					// request.
 					log.ErrorContext(ctx, "failed to write error event", "error", err)
 				}
-				return inputTokensCount, outputTokensCount, apiErr
+				return nil, apiErr
 			}
 			log.ErrorContext(ctx, "failed to parse error event", "error", parseErr)
 			if _, err := sse.WriteEvent(w, sse.Event{Event: "error", Data: marshalError(newErrorMessage(llmerrors.ErrBadResponse))}); err != nil {
@@ -95,7 +106,7 @@ func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w 
 				// condition here.
 				log.ErrorContext(ctx, "failed to write error event", "error", err)
 			}
-			return inputTokensCount, outputTokensCount, llmerrors.ErrBadResponse
+			return nil, llmerrors.ErrBadResponse
 		case "message_start":
 			// This event will include the input tokens information.
 			//
@@ -105,10 +116,12 @@ func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w 
 				log.ErrorContext(ctx, "failed to parse message_start event", "error", err)
 				continue
 			}
-			inputTokensCount = d.Message.Usage.InputTokens
+			inputTokens = &d.Message.Usage.InputTokens
 		case "message_delta":
-			// Message delta progressively sends the accumulative output tokens
-			// information.
+			// This event includes the output tokens usage information.
+			//
+			// The API can send more than one event, and since it is cumulative,
+			// we can overwrite the information extracted from previous event.
 			//
 			// https://platform.claude.com/docs/en/api/messages/create#raw_message_delta_event
 			var d messagesAPIResult
@@ -116,13 +129,31 @@ func processSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w 
 				log.ErrorContext(ctx, "failed to parse message_delta event", "error", err)
 				continue
 			}
-			outputTokensCount = d.Usage.OutputTokens
+			outputTokens = &d.Usage.OutputTokens
+		case "message_stop":
+			// This event indicates the stream is done.
+			//
+			// https://platform.claude.com/docs/en/api/messages/create#raw_message_stream_event
+			done = true
 		}
 
 		if _, err := sse.WriteEvent(w, event); err != nil {
-			return inputTokensCount, outputTokensCount, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 	}
 
-	return inputTokensCount, outputTokensCount, nil
+	if !done || inputTokens == nil || outputTokens == nil {
+		log.WarnContext(
+			ctx, "stream missing events",
+			"missing_message_stop", !done,
+			"missing_message_start", inputTokens == nil,
+			"missing_message_delta", outputTokens == nil,
+		)
+		return nil, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "provider sent invalid stream")
+	}
+
+	return &llmquota.Usage{
+		InputTokens:  uint(*inputTokens),
+		OutputTokens: uint(*outputTokens),
+	}, nil
 }

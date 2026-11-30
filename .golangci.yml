@@ -286,6 +286,8 @@ linters:
               desc: testing packages should not be imported outside of _test.go files
             - pkg: github.com/gravitational/teleport/lib/auth/userexternalcredentials/userexternalcredentialstest
               desc: testing packages should not be imported outside of _test.go files
+            - pkg: github.com/gravitational/teleport/lib/llm/quota/quotatest
+              desc: testing packages should not be imported outside of _test.go files
         testify:
           files:
             - '!$test'
@@ -329,6 +331,7 @@ linters:
             - '!**/lib/utils/mcptest/**'
             - '!**/lib/utils/testutils/**'
             - '!**/lib/services/samltest/**'
+            - '!**/lib/llm/quota/quotatest/**'
           deny:
             - pkg: github.com/stretchr/testify
               desc: testify should not be imported outside of test code
@@ -370,6 +373,7 @@ linters:
             - '!**/lib/utils/mcptest/**'
             - '!**/lib/utils/testutils/**'
             - '!**/lib/services/samltest/**'
+            - '!**/lib/llm/quota/quotatest/**'
           deny:
             - pkg: testing
               desc: testing should not be imported outside of tests

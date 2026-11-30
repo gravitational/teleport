@@ -26,6 +26,7 @@ import (
 	"github.com/gravitational/trace"
 
 	"github.com/gravitational/teleport/lib/httplib/sse"
+	llmquota "github.com/gravitational/teleport/lib/llm/quota"
 	llmerrors "github.com/gravitational/teleport/lib/srv/app/llm/errors"
 	llmrecorder "github.com/gravitational/teleport/lib/srv/app/llm/recorder"
 	llmrequest "github.com/gravitational/teleport/lib/srv/app/llm/request"
@@ -60,37 +61,43 @@ func (e Endpoint) ParseError(statusCode int, body []byte) (providerError *llmerr
 }
 
 // ParseUsage implements [recorder.Endpoint].
-func (e Endpoint) ParseUsage(body []byte) (inputTokens int, outputTokens int, err error) {
+func (e Endpoint) ParseUsage(body []byte) (usage *llmquota.Usage, err error) {
 	switch e.endpointType {
 	case endpointTypeResponses:
 		var result responsesAPIUsage
 		if err := utils.FastUnmarshal(body, &result); err != nil {
-			return 0, 0, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
-		return result.Usage.InputTokens, result.Usage.OutputTokens, nil
+		return &llmquota.Usage{
+			InputTokens:  uint(result.Usage.InputTokens),
+			OutputTokens: uint(result.Usage.OutputTokens),
+		}, nil
 	case endpointTypeChatCompletions:
 		var result chatCompletionsResponse
 		if err := utils.FastUnmarshal(body, &result); err != nil {
-			return 0, 0, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 		if result.Usage == nil {
-			return 0, 0, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "missing usage information")
+			return nil, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "missing usage information")
 		}
-		return result.Usage.PromptTokens, result.Usage.CompletionTokens, nil
+		return &llmquota.Usage{
+			InputTokens:  uint(result.Usage.PromptTokens),
+			OutputTokens: uint(result.Usage.CompletionTokens),
+		}, nil
 	default:
-		return 0, 0, trace.BadParameter("endpoint type not supported")
+		return nil, trace.BadParameter("endpoint type not supported")
 	}
 }
 
 // ProcessSSE implements [recorder.Endpoint].
-func (e Endpoint) ProcessSSE(ctx context.Context, log *slog.Logger, reader io.ReadCloser, writer io.Writer) (inputTokens int, outputTokens int, err error) {
+func (e Endpoint) ProcessSSE(ctx context.Context, log *slog.Logger, reader io.ReadCloser, writer io.Writer) (usage *llmquota.Usage, err error) {
 	switch e.endpointType {
 	case endpointTypeResponses:
 		return processResponsesSSEEvents(ctx, log, reader, writer)
 	case endpointTypeChatCompletions:
 		return processChatCompletionsSSEEvents(ctx, log, reader, writer)
 	default:
-		return 0, 0, trace.BadParameter("endpoint type not supported")
+		return nil, trace.BadParameter("endpoint type not supported")
 	}
 }
 
@@ -109,17 +116,16 @@ func (e Endpoint) ProcessSSE(ctx context.Context, log *slog.Logger, reader io.Re
 //
 // Other events don't contain relevant information for the recorder, so we
 // forward them as is.
-func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (int, int, error) {
+func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (*llmquota.Usage, error) {
 	defer r.Close()
 
 	var (
-		done              bool
-		inputTokensCount  int
-		outputTokensCount int
+		done  bool
+		usage *llmquota.Usage
 	)
 	for event, err := range sse.ReadEvents(r) {
 		if err != nil {
-			return inputTokensCount, outputTokensCount, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 
 		switch event.Event {
@@ -136,7 +142,7 @@ func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadC
 					// condition here.
 					log.ErrorContext(ctx, "failed to write error event", "error", err)
 				}
-				return inputTokensCount, outputTokensCount, llmerrors.ErrBadResponse
+				return nil, llmerrors.ErrBadResponse
 			}
 
 			apiErr := llmerrors.NewProviderError(llmerrors.ErrUnknown, streamEventPayload.Response.Error.Message)
@@ -150,7 +156,7 @@ func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadC
 				// request.
 				log.ErrorContext(ctx, "failed to write error event", "error", err)
 			}
-			return inputTokensCount, outputTokensCount, apiErr
+			return nil, apiErr
 		case responsesErrorEventName:
 			var streamEventPayload responsesErrorSSEEvent
 			if err := utils.FastUnmarshal(event.Data, &streamEventPayload); err != nil {
@@ -166,7 +172,7 @@ func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadC
 					// condition here.
 					log.ErrorContext(ctx, "failed to write error event", "error", err)
 				}
-				return inputTokensCount, outputTokensCount, llmerrors.ErrBadResponse
+				return nil, llmerrors.ErrBadResponse
 			}
 
 			apiErr := llmerrors.NewProviderError(llmerrors.ErrUnknown, streamEventPayload.Message)
@@ -184,30 +190,32 @@ func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadC
 				// request.
 				log.ErrorContext(ctx, "failed to write error event", "error", err)
 			}
-			return inputTokensCount, outputTokensCount, apiErr
+			return nil, apiErr
 		case responsesCompletedEventName, responsesIncompleteEventName:
 			var streamEventPayload responsesSSEEventWithUsage
 			if err := utils.FastUnmarshal(event.Data, &streamEventPayload); err != nil {
 				log.ErrorContext(ctx, "failed to parse response.completed event", "error", err)
-				return 0, 0, llmerrors.ErrBadResponse
+				return nil, llmerrors.ErrBadResponse
 			}
-			inputTokensCount = streamEventPayload.Response.Usage.InputTokens
-			outputTokensCount = streamEventPayload.Response.Usage.OutputTokens
+			usage = &llmquota.Usage{
+				InputTokens:  uint(streamEventPayload.Response.Usage.InputTokens),
+				OutputTokens: uint(streamEventPayload.Response.Usage.OutputTokens),
+			}
 			done = true
 		}
 
 		if _, err := sse.WriteEvent(w, event); err != nil {
-			return inputTokensCount, outputTokensCount, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 	}
 
 	// This would mean the stream did not work correctly (due to missing final
 	// event).
 	if !done {
-		return 0, 0, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "provider did not send final event")
+		return nil, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "provider did not send final event")
 	}
 
-	return inputTokensCount, outputTokensCount, nil
+	return usage, nil
 }
 
 // processChatCompletionsSSEEvents process chat completions API streaming (SSE)
@@ -221,7 +229,7 @@ func processResponsesSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadC
 // similarly to responses API streaming, if the request is canceled before the
 // event arrives we cannot determine the token usage. This is a known limitation
 // and will be addressed in the future when we introduce token budgeting.
-func processChatCompletionsSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (int, int, error) {
+func processChatCompletionsSSEEvents(ctx context.Context, log *slog.Logger, r io.ReadCloser, w io.Writer) (*llmquota.Usage, error) {
 	defer r.Close()
 
 	// Instead of trying to unmarshal every chunk to check if usage is
@@ -247,7 +255,7 @@ func processChatCompletionsSSEEvents(ctx context.Context, log *slog.Logger, r io
 	var lastEventPayload []byte
 	for event, err := range sse.ReadEvents(r) {
 		if err != nil {
-			return 0, 0, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 
 		if !bytes.Equal(event.Data, []byte("[DONE]")) {
@@ -255,33 +263,36 @@ func processChatCompletionsSSEEvents(ctx context.Context, log *slog.Logger, r io
 		}
 
 		if _, err := sse.WriteEvent(w, event); err != nil {
-			return 0, 0, trace.Wrap(err)
+			return nil, trace.Wrap(err)
 		}
 	}
 
 	if len(lastEventPayload) == 0 {
 		log.ErrorContext(ctx, "empty chat completion response")
-		return 0, 0, llmerrors.ErrBadResponse
+		return nil, llmerrors.ErrBadResponse
 	}
 
 	var completionResp chatCompletionsResponse
 	if err := utils.FastUnmarshal(lastEventPayload, &completionResp); err != nil {
 		log.ErrorContext(ctx, "failed to parse chat completion event", "error", err)
-		return 0, 0, llmerrors.ErrBadResponse
+		return nil, llmerrors.ErrBadResponse
 	}
 
 	// This behavior is not documented, but the SDKs do handle it. So here we're
 	// being defensive, otherwise an error event would be seen as success with
 	// empty usage.
 	if completionResp.Error != nil {
-		return 0, 0, llmerrors.NewProviderError(llmerrors.ErrUnknown, completionResp.Error.Message)
+		return nil, llmerrors.NewProviderError(llmerrors.ErrUnknown, completionResp.Error.Message)
 	}
 
 	if completionResp.Usage == nil {
-		return 0, 0, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "provider did not send final event")
+		return nil, llmerrors.NewProviderError(llmerrors.ErrBadResponse, "provider did not send final event")
 	}
 
-	return completionResp.Usage.PromptTokens, completionResp.Usage.CompletionTokens, nil
+	return &llmquota.Usage{
+		InputTokens:  uint(completionResp.Usage.PromptTokens),
+		OutputTokens: uint(completionResp.Usage.CompletionTokens),
+	}, nil
 }
 
 const (
