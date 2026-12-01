@@ -238,6 +238,8 @@ func (f *RotatingFileClient) UploadTraces(ctx context.Context, protoSpans []*otl
 type bufferedClient struct {
 	logger *slog.Logger
 
+	// uploads tracks the background upload of buffered spans so Stop can wait for it.
+	uploads sync.WaitGroup
 	// mu synchronizes access to all below fields.
 	mu sync.Mutex
 
@@ -287,6 +289,21 @@ func (b *bufferedClient) Start(ctx context.Context) error {
 func (b *bufferedClient) Stop(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+
+	// Wait under mu: uploads.Go is only called under mu, and the upload
+	// goroutine never takes it.
+	done := make(chan struct{})
+	go func() {
+		b.uploads.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-ctx.Done():
+		b.logger.WarnContext(ctx, "Timed out waiting for buffered spans to upload")
+	}
+
 	var (
 		stopErr  error
 		closeErr error
@@ -379,7 +396,7 @@ func (b *bufferedClient) uploadBufferedSpansIfReady(ctx context.Context) {
 		// after all buffered spans have been uploaded and the goroutine exits.
 		bufferedSpans := b.bufferedSpans
 		b.bufferedSpans = nil
-		go func() {
+		b.uploads.Go(func() {
 			// Spans are buffered and uploaded in their original chunk sizes as
 			// passed to UploadTraces to avoid exceeding the maximum size of a
 			// single message.
@@ -388,7 +405,7 @@ func (b *bufferedClient) uploadBufferedSpansIfReady(ctx context.Context) {
 					b.logger.WarnContext(ctx, "Failed to upload chunk of buffered spans", "error", err)
 				}
 			}
-		}()
+		})
 	}
 }
 
