@@ -20,8 +20,15 @@ the stability of Teleport from a security perspective.
 
 ## Can I connect to nodes behind a firewall?
 
-Yes, Teleport supports reverse SSH tunnels out of the box. To configure
-behind-firewall clusters, see [Configure Trusted Clusters](zero-trust-access/management/trustedclusters.mdx).
+Yes. Teleport Agents open an outbound reverse tunnel to the Proxy Service, so
+you do not need to open inbound ports on the network where the Nodes run. Point
+the Agent at the Proxy Service address with the `--proxy` flag or the
+`proxy_server` configuration field. This works for Teleport Enterprise (Cloud)
+and self-hosted clusters. For more information, see
+[Adding Nodes to the Cluster](installation/agents/join-token.mdx).
+
+If you need to connect separate Teleport clusters, you can also use
+[Trusted Clusters](zero-trust-access/management/trustedclusters.mdx).
 
 ## How is Teleport's Community Edition different from Enterprise?
 
