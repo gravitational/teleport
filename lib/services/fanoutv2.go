@@ -84,6 +84,13 @@ func NewFanoutV2(cfg FanoutV2Config) *FanoutV2 {
 	return f
 }
 
+// Stats returns a snapshot of the fanout's buffer state.
+func (f *FanoutV2) Stats() fb.Stats {
+	f.rw.RLock()
+	defer f.rw.RUnlock()
+	return f.buf.Stats()
+}
+
 // NewStream gets a new event stream. The provided context will form the basis of
 // the stream's close context. Note that streams *must* be explicitly closed when
 // completed in order to avoid performance issues.

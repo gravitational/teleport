@@ -380,6 +380,9 @@ const (
 	// TagClient is a prometheus label to indicate what client the metric is tied to
 	TagClient = "client"
 
+	// TagVolume is a prometheus label for a cache fanout volume class (high or low)
+	TagVolume = "volume"
+
 	// TagInstallMethods is a prometheus label to indicate what installation methods
 	// were used for the agent.
 	// This value comes from UpstreamInventoryAgentMetadata (sourced in lib/inventory/metadata.fetchInstallMethods).
