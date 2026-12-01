@@ -15,10 +15,10 @@ page_type: how-to
 This guide shows how to use Access Lists to grant access to the resources in
 your Teleport cluster. You will create three Access Lists:
 
-- A standing Access List that gives the members of an IdP group access to
-  servers whenever they log in.
-- A just-in-time Access List that lets the members of an IdP group request
-  temporary access to a database, with approval from another group.
+- A standing Access List that gives the members of an IdP group access to a
+  database whenever they log in.
+- A just-in-time Access List that lets the members of another IdP group request
+  temporary access to the same database, with approval from a third group.
 - A custom Access List that assigns an existing role to a user.
 
 <Admonition type="tip" title="Workshop environment">
@@ -42,24 +42,24 @@ through nesting, and the IdP keeps managing who is in the group.
 ```mermaid
 flowchart TB
   subgraph idp["IdP groups (SCIM Access Lists)"]
+    dba["dba<br/>Andrew"]
     admins["admins<br/>Andrew, Randy"]
     readonly["readonly<br/>Roger"]
   end
 
-  standing["Standing Access List"]
-  jit["Just-in-Time Access List"]
-  custom["Custom Access List"]
+  standing["Database Access<br/>(standing)"]
+  jit["Database Access Requester<br/>(just-in-time)"]
+  custom["Compliance auditors<br/>(custom)"]
 
-  server["SSH server"]
   db["PostgreSQL database"]
   audit["Audit log and<br/>session recordings"]
 
-  readonly -- "member of" --> standing
+  dba -- "member of" --> standing
   readonly -- "member of" --> jit
   admins -- "owner of" --> jit
   roger["Roger"] -- "member of" --> custom
 
-  standing -- "grants access to" --> server
+  standing -- "grants access to" --> db
   jit -- "allows requesting access to" --> db
   custom -- "grants auditor role for" --> audit
 ```
@@ -68,26 +68,24 @@ flowchart TB
 
 - A Teleport Enterprise cluster with Identity Governance.
 - A Teleport user with the `editor` role.
-- An SSH server and a database enrolled in Teleport, with labels you can
-  select them by.
+- A database enrolled in Teleport, with labels you can select it by.
 - Access Lists for your IdP groups, for example from the
   [Okta](okta.mdx), [Entra ID](entra-id.mdx), or [SCIM](scim.mdx)
-  integration. This guide uses two groups:
+  integration. This guide uses three groups:
+  - `dba`: gets standing access to the database.
+  - `readonly`: requests just-in-time access to the database.
   - `admins`: approves database Access Requests.
-  - `readonly`: gets standing access to servers and requests just-in-time
-    access to the database.
 
 <Admonition type="note" title="Workshop environment">
 - Sign in to `https://teleport.localhost:3080` with the default Duo login and
   choose **Andrew Admin**. This user has the `editor` role.
-- The cluster has an SSH server and a PostgreSQL database, both labeled
-  `env: docker`.
+- The cluster has a PostgreSQL database labeled `env: docker`.
 - The Duo simulator has three users, Andrew Admin, Randy Reviewer, and Roger
-  Requester, with `@duo.example.com` logins. Andrew and Randy are in `admins`,
-  and Roger is in `readonly`. The simulator pushes the groups to the SCIM
-  Access Lists `admins`, `readonly`, and `dba`.
-- Members of `readonly`, such as Roger, can see the SSH server but can't
-  connect to it.
+  Requester, with `@duo.example.com` logins. Andrew is in `admins` and `dba`,
+  Randy is in `admins`, and Roger is in `readonly`. The simulator pushes the
+  groups to the SCIM Access Lists `admins`, `readonly`, and `dba`.
+- Members of `readonly`, such as Roger, can't see or request access to the
+  database.
 </Admonition>
 
 <Admonition type="tip" title="Infrastructure as code">
@@ -132,104 +130,28 @@ Then save each step's configuration in the same directory and run
 `terraform apply`.
 </Admonition>
 
-## Step 1/3. Grant standing access to servers
+## Step 1/3. Grant standing access to a database
 
-In this step you will give the members of the `readonly` group access to your
-SSH servers whenever they log in.
+In this step you will give the members of the `dba` group permanent access to
+the database whenever they log in.
 
 In the Teleport Web UI, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
-and follow the **Standing Access** guided flow to create an Access List that
-gives access to SSH servers matching `env: docker` labels. Pick `readonly`
-group as a member and `andrew.admin@duo.example.com` as the owner.
+and follow the **Standing Access** guided flow to create a "Database Access"
+Access List that gives access to databases matching `env: docker` labels as
+the `postgres` database user. Pick `dba` group as a member and
+`andrew.admin@duo.example.com` as the owner.
 
-Teleport creates a role that allows access to the matching SSH nodes and grants
+Teleport creates a role that allows access to the matching databases and grants
 it to the Access List.
 
 <details>
 <summary>Terraform</summary>
 ```hcl
-# Allows the root login on SSH servers labeled env: docker.
-resource "teleport_role" "readonly_server_access" {
+# Allows connecting to databases labeled env: docker as the postgres user.
+resource "teleport_role" "database_access" {
   version = "v7"
   metadata = {
-    name = "readonly-server-access"
-  }
-  spec = {
-    allow = {
-      logins = ["root"]
-      node_labels = {
-        env = ["docker"]
-      }
-    }
-  }
-}
-
-resource "teleport_access_list" "readonly_server_access" {
-  header = {
-    version = "v1"
-    metadata = {
-      name = "readonly-server-access"
-    }
-  }
-  spec = {
-    type  = "static"
-    title = "Server access for readonly"
-    owners = [
-      {
-        name            = "<Var name="andrew.admin@duo.example.com" />"
-        membership_kind = 1 # user
-      }
-    ]
-    grants = {
-      roles = [teleport_role.readonly_server_access.metadata.name]
-    }
-  }
-}
-
-# The readonly SCIM Access List is a member, so the group's members inherit
-# the grants.
-resource "teleport_access_list_member" "readonly_server_access_readonly" {
-  header = {
-    version = "v1"
-    metadata = {
-      name = "readonly"
-    }
-  }
-  spec = {
-    access_list     = teleport_access_list.readonly_server_access.id
-    membership_kind = 2 # Access List
-  }
-}
-```
-
-</details>
-
-To verify, sign out and log in as **Roger Requester**. Access List grants apply
-at login. The SSH server now has a **Connect** button.
-
-## Step 2/3. Grant just-in-time access to a database
-
-In this step you will let the members of the `readonly` group request temporary
-access to the database, with the members of `admins` reviewing their requests.
-
-Sign in as **Andrew Admin**, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
-and follow the **Just-in-Time Access** guided flow to create an Access List
-that lets members request access to databases matching `env: docker` labels
-as the `postgres` database user. Pick `readonly` group as a member and
-`admins` group as the owner.
-
-Teleport creates three roles: one that grants access to the database, one that
-lets members request it, and one that lets owners review those requests.
-
-<details>
-<summary>Terraform</summary>
-```hcl
-# Grants access to databases labeled env: docker. Members get this role only
-# through an approved Access Request.
-resource "teleport_role" "readonly_db_access" {
-  version = "v7"
-  metadata = {
-    name = "readonly-db-access"
+    name = "database-access"
   }
   spec = {
     allow = {
@@ -242,47 +164,112 @@ resource "teleport_role" "readonly_db_access" {
   }
 }
 
+resource "teleport_access_list" "database_access" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "database-access"
+    }
+  }
+  spec = {
+    type  = "static"
+    title = "Database Access"
+    owners = [
+      {
+        name            = "<Var name="andrew.admin@duo.example.com" />"
+        membership_kind = 1 # user
+      }
+    ]
+    grants = {
+      roles = [teleport_role.database_access.metadata.name]
+    }
+  }
+}
+
+# The dba SCIM Access List is a member, so the group's members inherit
+# the grants.
+resource "teleport_access_list_member" "database_access_dba" {
+  header = {
+    version = "v1"
+    metadata = {
+      name = "dba"
+    }
+  }
+  spec = {
+    access_list     = teleport_access_list.database_access.id
+    membership_kind = 2 # Access List
+  }
+}
+```
+
+</details>
+
+To verify, sign out and log in as **Andrew Admin** again. Access List grants
+apply at login. The database has a **Connect** button, and the access stays
+in place as long as Andrew is in the `dba` group.
+
+## Step 2/3. Grant just-in-time access to a database
+
+In this step you will let the members of the `readonly` group request temporary
+access to the same database, with the members of `admins` reviewing their
+requests.
+
+Sign in as **Andrew Admin**, go to [Create New Access List](https://teleport.localhost:3080/web/accesslists/new)
+and follow the **Just-in-Time Access** guided flow to create a "Database Access
+Requester" Access List that lets members request access to databases matching
+`env: docker` labels as the `postgres` database user. Pick `readonly` group as
+a member and `admins` group as the owner.
+
+Teleport creates three roles: one that grants access to the database, one that
+lets members request it, and one that lets owners review those requests.
+
+<details>
+<summary>Terraform</summary>
+```hcl
+# Members get the database-access role from step 1 only through an approved
+# Access Request.
+
 # Lets members request the access role.
-resource "teleport_role" "readonly_db_requester" {
+resource "teleport_role" "database_access_requester" {
   version = "v7"
   metadata = {
-    name = "readonly-db-requester"
+    name = "database-access-requester"
   }
   spec = {
     allow = {
       request = {
-        search_as_roles = [teleport_role.readonly_db_access.metadata.name]
+        search_as_roles = [teleport_role.database_access.metadata.name]
       }
     }
   }
 }
 
 # Lets owners review requests for the access role.
-resource "teleport_role" "readonly_db_reviewer" {
+resource "teleport_role" "database_access_reviewer" {
   version = "v7"
   metadata = {
-    name = "readonly-db-reviewer"
+    name = "database-access-reviewer"
   }
   spec = {
     allow = {
       review_requests = {
-        roles            = [teleport_role.readonly_db_access.metadata.name]
-        preview_as_roles = [teleport_role.readonly_db_access.metadata.name]
+        roles            = [teleport_role.database_access.metadata.name]
+        preview_as_roles = [teleport_role.database_access.metadata.name]
       }
     }
   }
 }
 
-resource "teleport_access_list" "readonly_db_access" {
+resource "teleport_access_list" "database_access_requester" {
   header = {
     version = "v1"
     metadata = {
-      name = "readonly-db-access"
+      name = "database-access-requester"
     }
   }
   spec = {
     type  = "static"
-    title = "Database access for readonly"
+    title = "Database Access Requester"
     # The admins SCIM Access List owns the list, so the group's members can
     # review requests.
     owners = [
@@ -292,15 +279,15 @@ resource "teleport_access_list" "readonly_db_access" {
       }
     ]
     grants = {
-      roles = [teleport_role.readonly_db_requester.metadata.name]
+      roles = [teleport_role.database_access_requester.metadata.name]
     }
     owner_grants = {
-      roles = [teleport_role.readonly_db_reviewer.metadata.name]
+      roles = [teleport_role.database_access_reviewer.metadata.name]
     }
   }
 }
 
-resource "teleport_access_list_member" "readonly_db_access_readonly" {
+resource "teleport_access_list_member" "database_access_requester_readonly" {
   header = {
     version = "v1"
     metadata = {
@@ -308,7 +295,7 @@ resource "teleport_access_list_member" "readonly_db_access_readonly" {
     }
   }
   spec = {
-    access_list     = teleport_access_list.readonly_db_access.id
+    access_list     = teleport_access_list.database_access_requester.id
     membership_kind = 2 # Access List
   }
 }
@@ -318,11 +305,13 @@ resource "teleport_access_list_member" "readonly_db_access_readonly" {
 
 To verify:
 
-1. Log in as **Roger Requester** and submit an Access Request for the database.
+1. Log in as **Roger Requester**. The database now appears in the resource
+   list as requestable. Submit an Access Request for it.
 1. Log in as **Randy Reviewer** and approve the request on the [Access Requests](https://teleport.localhost:3080/web/requests) page.
 1. Log in as Roger again, open the approved request, and click **Assume
-   Roles**. You can now connect to the database. The access ends when the
-   request expires or the session ends.
+   Roles**. You can now connect to the database. Unlike the standing access
+   of the `dba` members, Roger's access ends when the request expires or the
+   session ends.
 
 ## Step 3/3. Assign an existing role with a custom Access List
 
