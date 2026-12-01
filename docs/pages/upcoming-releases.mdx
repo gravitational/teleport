@@ -6,6 +6,11 @@ tags:
  - platform-wide
 ---
 
+{/* We need to disable the absolute docs link check because we copy the Upcoming
+Releases page on the default version to each supported version of the docs, so
+relative links fail unless the link target is at each supported version. */}
+{/* lint disable absolute-docs-links */}
+
 Teleport releases a new major version once per year, and provides
 security-critical support for the current and previous major version. We
 support each major version for 24 months.
@@ -115,7 +120,7 @@ release that contains it.
 If you rely on pulling the same exact version tag to receive base image
 updates, update your process to track new Teleport releases before
 December 16, 2026. See [Vulnerability
-Management](./reference/vulnerability-management.mdx) for how Teleport
+Management](/reference/vulnerability-management/) for how Teleport
 investigates and releases dependency fixes.
 
 ## Teleport Cloud
