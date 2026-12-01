@@ -286,6 +286,19 @@ Security through Identity Activity Center and the new Identity Security CLI.
 The Access Monitoring UI will be removed in a future 19.x release, and the tctl
 commands and backend will be removed in Teleport v20.
 
+## 18.11.14 (11/30/26)
+
+* Reverted an accidental change in the teleport OCI signature that prevented `teleport-kube-agent-updater` from validating image signature and updating to recent versions. Teleport OCIs are now signed using both modern and legacy cosign formats. Existing releases will be re-signed using the legacy cosign format to guarantee backward compatibility. Legacy signatures are not published in Rekor.
+* Fixed a goroutine leak with Kerberos keytab database connections.
+* SCIM: Align Access Denied Rate Limiter and harden SCIM Audit Log.
+* Added the `access_graph.alert.created` audit event, which records Identity Activity Center alerts in the audit log so they can be exported to SIEMs.
+* Fix client-side panic when interacting with a "device" with missing spec.
+* Fixed inclusion of `trace_id`/`span_id` attributes in JSON-formatted log messages.
+* Introduce new prometheus metrics: `teleport_cache_reset_total`, `teleport_backend_watcher_closed_total`, and `teleport_inventory_instance_services`.
+* Fix SSH sessions failing to be created when PAM is enabled and the Teleport SSH SELinux module is installed.
+* Fixed panic that could occur in tbot Workload Identity SDS handler triggered by trust bundle rotations.
+* Fixed SAML IdP login for SSO users where login redirection link was broken during device authentication flow.
+
 ## 18.11.13 (11/20/26)
 
 * Reduced the number of Hardware key PIN prompts from 2 to 1 when a local PIV agent (Teleport Connect) is available. `tsh login` now uses the PIV agent when available.

@@ -2,10 +2,10 @@
 
 package api
 
-const Version = "18.11.13"
+const Version = "18.11.14"
 
 const VersionMajor = 18
 const VersionMinor = 11
-const VersionPatch = 13
+const VersionPatch = 14
 const VersionPreRelease = ""
 const VersionMetadata = ""
