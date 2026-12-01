@@ -59,6 +59,10 @@ type GlobalCLIFlags struct {
 	Insecure bool
 	// MFAMode is the preferred mode for MFA assertions.
 	MFAMode string
+	// SampleTraces enables tracing. Spans are forwarded to Auth by default.
+	SampleTraces bool
+	// TraceExporter is an optional OTLP exporter URL used instead of Auth.
+	TraceExporter string
 }
 
 // ResolvedConfig is the full result of ApplyConfig: enough for tctl

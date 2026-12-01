@@ -89,7 +89,7 @@ func Run(ctx context.Context, commands []CLICommand) {
 
 // TryRun is a helper function for Run to call - it runs a tctl command and returns an error.
 // This is useful for testing tctl, because we can capture the returned error in tests.
-func TryRun(ctx context.Context, commands []CLICommand, args []string) error {
+func TryRun(ctx context.Context, commands []CLICommand, args []string) (err error) {
 	utils.InitLogger(utils.LoggingForCLI, slog.LevelWarn)
 
 	var ccf tctlcfg.GlobalCLIFlags
@@ -169,6 +169,12 @@ func TryRun(ctx context.Context, commands []CLICommand, args []string) error {
 		Default(mfa.MFAModeAuto).
 		Envar(mfaModeEnvVar).
 		EnumVar(&ccf.MFAMode, modes...)
+	app.Flag("trace", "Capture and export distributed traces.").
+		Hidden().
+		BoolVar(&ccf.SampleTraces)
+	app.Flag("trace-exporter", "An OTLP exporter URL to send spans to. Requires --trace. Note - only tctl spans will be included.").
+		Hidden().
+		StringVar(&ccf.TraceExporter)
 	app.HelpFlag.Short('h')
 
 	// parse CLI commands+flags:
@@ -187,6 +193,12 @@ func TryRun(ctx context.Context, commands []CLICommand, args []string) error {
 	}
 
 	cfg.Debug = ccf.Debug
+
+	if ccf.SampleTraces {
+		var finishTracing func(error)
+		ctx, finishTracing = initializeTracing(ctx, ccf, cfg, selectedCmd)
+		defer func() { finishTracing(err) }()
+	}
 
 	clientFunc := commonclient.GetInitFunc(ccf, cfg)
 	// Execute whatever is selected.

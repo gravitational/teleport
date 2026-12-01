@@ -955,7 +955,7 @@ type CliOption func(*CLIConf) error
 // $HOME/.tsh dir, $KUBECONFIG, etc).
 //
 // DO NOT RUN TESTS that call Run() in parallel (unless you taken precautions).
-func Run(ctx context.Context, args []string, opts ...CliOption) error {
+func Run(ctx context.Context, args []string, opts ...CliOption) (err error) {
 	cf := CLIConf{
 		Context:            ctx,
 		TracingProvider:    tracing.NoopProvider(),
@@ -963,6 +963,7 @@ func Run(ctx context.Context, args []string, opts ...CliOption) error {
 		DTAutoEnroll:       dtenroll.AutoEnroll,
 		AgentUsageEvidence: sync.OnceValue(agentusage.Collect),
 	}
+	cf.tracer = cf.TracingProvider.Tracer(teleport.ComponentTSH)
 
 	// run early to enable debug logging if env var is set.
 	// this makes it possible to debug early startup functionality, particularly command aliases.
@@ -1837,8 +1838,10 @@ func Run(ctx context.Context, args []string, opts ...CliOption) error {
 		printInitLoggerError(err)
 	}
 
-	stopTracing := initializeTracing(&cf)
-	defer stopTracing()
+	if cf.SampleTraces {
+		finishTracing := initializeTracing(&cf)
+		defer func() { finishTracing(err) }()
+	}
 
 	if err := client.ValidateAgentKeyOption(cf.AddKeysToAgent); err != nil {
 		return trace.Wrap(err)
@@ -2258,27 +2261,9 @@ func Run(ctx context.Context, args []string, opts ...CliOption) error {
 	return trace.Wrap(err)
 }
 
-func initializeTracing(cf *CLIConf) func() {
-	cf.TracingProvider = tracing.NoopProvider()
-	cf.tracer = cf.TracingProvider.Tracer(teleport.ComponentTSH)
-
-	// flush ends the root span and ensures that the spans are all attempted to be written when tsh exits.
-	var rootSpan oteltrace.Span
-	flush := func(provider *tracing.Provider) func() {
-		return func() {
-			if rootSpan != nil {
-				rootSpan.End()
-			}
-
-			shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(cf.Context), time.Second)
-			defer cancel()
-			err := provider.Shutdown(shutdownCtx)
-			if err != nil && !errors.Is(err, context.DeadlineExceeded) {
-				logger.DebugContext(shutdownCtx, "failed to shutdown trace provider", "error", err)
-			}
-		}
-	}
-
+// initializeTracing sets up tracing for the --trace flags. The returned function
+// records the command's error on the root span and flushes spans.
+func initializeTracing(cf *CLIConf) func(error) {
 	var propContext apitracing.PropagationContext
 	if traceContext := os.Getenv(tshTraceContextEnvVar); traceContext != "" {
 		logger.DebugContext(cf.Context, "found tracing context in environment", "context", traceContext)
@@ -2287,66 +2272,35 @@ func initializeTracing(cf *CLIConf) func() {
 		}
 	}
 
-	// A default sampling rate of 1 ensures that all spans for this invocation of
-	// tsh are guaranteed to be recorded. Since Teleport honors the sampling rate
-	// of remote spans this will also cause Teleport to sample any spans it generates
-	// in response to the client request.
-	const samplingRate = 1.0
-	switch {
-	// The user explicitly asked for traces to be sent to a particular exporter
-	// instead of forwarding them to Auth. Proceed with creating the provider.
-	case cf.SampleTraces && cf.TraceExporter != "":
-		provider, err := tracing.NewTraceProvider(cf.Context, tracing.Config{
-			Service:      teleport.ComponentTSH,
-			ExporterURL:  cf.TraceExporter,
-			SamplingRate: samplingRate,
-		})
-		if err != nil {
-			logger.DebugContext(cf.Context, "failed to connect to trace exporter",
-				"error", err,
-				"exporter", cf.TraceExporter,
-			)
-			return func() {}
-		}
-
-		cf.TracingProvider = provider
-		cf.tracer = provider.Tracer(teleport.ComponentTSH)
-		// Start the root span for the command and update the config context so
-		// that all spans created in the future will be rooted at this span.
-		cf.Context, rootSpan = cf.tracer.Start(apitracing.WithPropagationContext(cf.Context, propContext), cf.command)
-		return flush(provider)
-	// All commands besides ssh are only traced if the user explicitly requested
-	// tracing. For ssh, a random number of spans may be sampled if the Proxy is
-	// for a Cloud tenant.
-	case !cf.SampleTraces:
-		return func() {}
-	case cf.SampleTraces:
-	}
-
-	// A login may be required to get a working Teleport client. Set up the
-	// tracing provider to wait for a client so that the initial login can be
-	// traced. Spans will be buffered in memory until the client is provided.
-	provider, err := tracing.NewTraceProvider(cf.Context,
-		tracing.Config{
-			Service:              teleport.ComponentTSH,
-			SamplingRate:         samplingRate,
-			WaitForDelayedClient: true,
-		})
-	if err != nil {
-		logger.DebugContext(cf.Context, "failed to set up span forwarding", "error", err)
-		return func() {}
-	}
+	// Without an exporter, spans are buffered until a client exists, so login
+	// is traced too.
+	ctx, provider, finish, err := tracing.StartCommand(cf.Context, tracing.CommandConfig{
+		Service:     teleport.ComponentTSH,
+		Command:     cf.command,
+		ExporterURL: cf.TraceExporter,
+		Parent:      propContext,
+	})
+	// Root all future spans at the command's span.
+	cf.Context = ctx
 	cf.TracingProvider = provider
 	cf.tracer = provider.Tracer(teleport.ComponentTSH)
-	// Start the root span for the command and update the config context so
-	// that all spans created in the future will be rooted at this span.
-	cf.Context, rootSpan = cf.tracer.Start(apitracing.WithPropagationContext(cf.Context, propContext), cf.command)
+	if err != nil {
+		logger.DebugContext(cf.Context, "failed to set up tracing",
+			"error", err,
+			"exporter", cf.TraceExporter,
+		)
+		return finish
+	}
+
+	if cf.TraceExporter != "" {
+		return finish
+	}
 
 	if cf.command == "login" {
 		// Don't call RetryWithRelogin below if the user is trying to log in.
 		// Rely on [onLogin] to set the delayed client on the tracing provider.
 		cf.waitingForTracingClient = true
-		return flush(provider)
+		return finish
 	}
 
 	// Parse the config to determine if forwarding is needed for Cloud and
@@ -2354,7 +2308,7 @@ func initializeTracing(cf *CLIConf) func() {
 	tc, err := makeClient(cf)
 	if err != nil {
 		logger.DebugContext(cf.Context, "failed to set up span forwarding", "error", err)
-		return func() {}
+		return finish
 	}
 
 	if err := client.RetryWithRelogin(cf.Context, tc, func() error {
@@ -2368,10 +2322,9 @@ func initializeTracing(cf *CLIConf) func() {
 		return nil
 	}); err != nil {
 		logger.DebugContext(cf.Context, "failed to set up span forwarding", "error", err)
-		return func() {}
 	}
 
-	return flush(provider)
+	return finish
 }
 
 // onVersion prints version info.
