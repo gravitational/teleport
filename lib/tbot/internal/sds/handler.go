@@ -138,7 +138,7 @@ func NewHandler(cfg HandlerConfig) (*Handler, error) {
 func (h *Handler) FetchSecrets(
 	ctx context.Context,
 	req *discoveryv3pb.DiscoveryRequest,
-) (*discoveryv3pb.DiscoveryResponse, error) {
+) (_ *discoveryv3pb.DiscoveryResponse, err error) {
 	if err := enforceMinimumEnvoyVersion(req); err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -153,7 +153,13 @@ func (h *Handler) FetchSecrets(
 		"SecretDiscoveryService.FetchSecrets request received from workload",
 		slog.Group("req", "resource_names", req.ResourceNames),
 	)
-	defer log.DebugContext(ctx, "SecretDiscoveryService.FetchSecrets request handled")
+	defer func() {
+		if err != nil {
+			log.WarnContext(ctx, "SecretDiscoveryService.FetchSecrets request handling failed", "error", err)
+			return
+		}
+		log.DebugContext(ctx, "SecretDiscoveryService.FetchSecrets request handled")
+	}()
 
 	bundleSet, err := h.trustBundleCache.GetBundleSet(ctx)
 	if err != nil {
@@ -214,7 +220,7 @@ func (h *Handler) FetchSecrets(
 // certificates ??
 func (h *Handler) StreamSecrets(
 	srv secretv3pb.SecretDiscoveryService_StreamSecretsServer,
-) error {
+) (err error) {
 	ctx := srv.Context()
 	log, fetchSVIDs, err := h.clientAuthenticator(ctx)
 	if err != nil {
@@ -225,7 +231,13 @@ func (h *Handler) StreamSecrets(
 		ctx,
 		"SecretDiscoveryService.StreamSecrets stream started",
 	)
-	defer log.DebugContext(ctx, "SecretDiscoveryService.FetchSecrets stream finished")
+	defer func() {
+		if err != nil {
+			log.WarnContext(ctx, "SecretDiscoveryService.StreamSecrets stream closed with error", "error", err)
+			return
+		}
+		log.DebugContext(ctx, "SecretDiscoveryService.StreamSecrets stream finished")
+	}()
 
 	// Push incoming messages into a chan for the main loop to handle
 	recvCh := make(chan *discoveryv3pb.DiscoveryRequest, 1)
@@ -267,7 +279,7 @@ func (h *Handler) StreamSecrets(
 			// If we receive an error from the read side, we should exit.
 			// This error could be an EOF/Canceled error if the client
 			// goes away.
-			if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) {
+			if errors.Is(err, io.EOF) || errors.Is(err, context.Canceled) || status.Code(err) == codes.Canceled {
 				return nil
 			}
 			return trace.Wrap(err)
