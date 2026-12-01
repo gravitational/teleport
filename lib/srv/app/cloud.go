@@ -39,6 +39,7 @@ import (
 	apiscopes "github.com/gravitational/teleport/api/scopes"
 	apiawsutils "github.com/gravitational/teleport/api/utils/aws"
 	"github.com/gravitational/teleport/lib/cloud/awsconfig"
+	"github.com/gravitational/teleport/lib/defaults"
 	"github.com/gravitational/teleport/lib/integrations/awsra"
 	"github.com/gravitational/teleport/lib/tlsca"
 	awsutils "github.com/gravitational/teleport/lib/utils/aws"
@@ -106,6 +107,8 @@ type CloudConfig struct {
 	Clock clockwork.Clock
 	// Logger is the slog.Logger.
 	Logger *slog.Logger
+	// httpClient requests AWS federation sign-in tokens.
+	httpClient *http.Client
 }
 
 // CheckAndSetDefaults validates the config.
@@ -115,6 +118,13 @@ func (c *CloudConfig) CheckAndSetDefaults() error {
 	}
 	if c.Logger == nil {
 		return trace.BadParameter("missing logger")
+	}
+	if c.httpClient == nil {
+		httpClient, err := defaults.HTTPClient()
+		if err != nil {
+			return trace.Wrap(err)
+		}
+		c.httpClient = httpClient
 	}
 	return nil
 }
@@ -288,7 +298,11 @@ func (c *cloud) getAWSSigninToken(ctx context.Context, req *AWSSigninRequest, en
 	}
 
 	tokenURL.RawQuery = values.Encode()
-	resp, err := http.Get(tokenURL.String())
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, tokenURL.String(), nil)
+	if err != nil {
+		return "", trace.Wrap(redactAWSSigninTokenRequestError(err))
+	}
+	resp, err := c.cfg.httpClient.Do(httpReq)
 	if err != nil {
 		return "", trace.Wrap(redactAWSSigninTokenRequestError(err))
 	}
