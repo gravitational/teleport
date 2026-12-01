@@ -968,6 +968,7 @@ func New(config Config) (*Cache, error) {
 	}
 
 	if err := metrics.RegisterCollectors(config.Registerer,
+		&fanoutStats,
 		cacheEventsReceived,
 		cacheStaleEventsReceived,
 		cacheHealth,
@@ -1014,6 +1015,8 @@ func New(config Config) (*Cache, error) {
 			"target", config.target,
 		),
 	}
+
+	fanoutStats.add(cs)
 
 	if config.Unstarted {
 		return cs, nil
@@ -1614,6 +1617,7 @@ func (c *Cache) isClosing() bool {
 func (c *Cache) Close() error {
 	c.closed.Store(true)
 	c.cancel()
+	fanoutStats.remove(c)
 	c.eventsFanout.Close()
 	c.lowVolumeEventsFanout.ForEach(func(f *services.FanoutV2) {
 		f.Close()

@@ -162,6 +162,30 @@ func (b *Buffer[T]) NewCursor() *Cursor[T] {
 	return cursor
 }
 
+// Stats is a snapshot of buffer state.
+type Stats struct {
+	// Cursors is the number of open cursors.
+	Cursors uint64
+	// Buffered is the number of items in the ring.
+	Buffered uint64
+	// Backlog is the number of items in the overflow backlog. It is only trimmed
+	// on Append, so it can be stale while the buffer is idle.
+	Backlog uint64
+}
+
+// Stats returns a snapshot of the buffer state.
+func (b *Buffer[T]) Stats() Stats {
+	var s Stats
+	b.read(func() {
+		s = Stats{
+			Cursors:  b.cursors,
+			Buffered: b.len,
+			Backlog:  uint64(len(b.overflow)),
+		}
+	})
+	return s
+}
+
 // Append appends to the buffer and wakes all dormant cursors.
 func (b *Buffer[T]) Append(items ...T) {
 	var notify chan struct{}

@@ -151,6 +151,13 @@ func (s *fanoutV2Subscription) stream(ctx context.Context) stream.Stream[types.E
 	}
 }
 
+// Stats returns a snapshot of the fanout's buffer state.
+func (f *FanoutV2) Stats() fb.Stats {
+	f.rw.RLock()
+	defer f.rw.RUnlock()
+	return f.buf.Stats()
+}
+
 // NewStream gets a new event stream. The provided context will form the basis of
 // the stream's close context. The stream registers with the fanout when iteration
 // begins and must be consumed in order to release its underlying cursor.
