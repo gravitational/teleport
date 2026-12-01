@@ -103,6 +103,40 @@ type UserOrLoginStateGetter interface {
 	UserGetter
 }
 
+// GetUserWithLoginStateFallback returns the current user, or their standing
+// permissions from login state if the user has expired or been deleted.
+// Bots must have a current user. The returned login state excludes access-list grants.
+func GetUserWithLoginStateFallback(
+	ctx context.Context,
+	getter UserOrLoginStateGetter,
+	username string,
+) (UserState, error) {
+	user, err := getter.GetUser(ctx, username, false)
+	if !trace.IsNotFound(err) {
+		return user, trace.Wrap(err)
+	}
+	// A missing bot user cannot be distinguished from a login state whose
+	// bot labels were lost. Require the user for names with the bot prefix.
+	if strings.HasPrefix(username, BotUserPrefix) {
+		return nil, trace.Wrap(err)
+	}
+	state, err := getter.GetUserLoginState(ctx, username)
+	if err != nil {
+		return nil, trace.Wrap(err)
+	}
+	if state.IsBot() {
+		return nil, trace.NotFound("bot user %q no longer exists", username)
+	}
+	// RBAC expressions read fields directly, so the stored roles and traits
+	// must agree with the standing permissions returned by the getters.
+	state = state.Clone()
+	state.Spec.Roles = state.GetOriginalRoles()
+	state.Spec.Traits = state.GetOriginalTraits()
+	state.Spec.AccessListRoles = nil
+	state.Spec.AccessListTraits = nil
+	return state, nil
+}
+
 // GetUserOrLoginState will return the given user login state or if not found, the user itself.
 func GetUserOrLoginState(ctx context.Context, getter UserOrLoginStateGetter, username string) (UserState, error) {
 	uls, err := getter.GetUserLoginState(ctx, username)

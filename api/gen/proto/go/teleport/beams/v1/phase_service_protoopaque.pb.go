@@ -251,7 +251,9 @@ type CreatePhaseRequest_builder struct {
 	// Delegation optionally selects roles for the new Phase's builds. Omission
 	// inherits the caller's delegation restrictions, or uses the root user or
 	// bot's delegatable standing roles. An explicit selection can only narrow those
-	// permissions. Replacements must omit this field and keep the stored selection.
+	// permissions. Replacements must omit this field. Replacing another owner's
+	// rebuild Phase transfers ownership and selects the caller's roles. Other
+	// replacements keep the stored selection.
 	Delegation *DelegationSpec
 }
 
