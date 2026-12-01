@@ -339,14 +339,14 @@ func (s *WorkloadAPIService) FetchX509SVID(
 	log.InfoContext(ctx, "FetchX509SVID stream opened by workload")
 	defer func() {
 		if err != nil {
-			s.log.ErrorContext(
+			log.ErrorContext(
 				ctx,
 				"FetchX509SVID stream closed with error",
-				"err", err,
+				"error", err,
 			)
 			return
 		}
-		s.log.InfoContext(ctx, "FetchX509SVID stream has closed")
+		log.InfoContext(ctx, "FetchX509SVID stream has closed")
 	}()
 
 	bundleSet, err := s.trustBundleCache.GetBundleSet(ctx)
@@ -447,7 +447,7 @@ func (s *WorkloadAPIService) FetchX509SVID(
 // FetchX509Bundles returns the trust bundle for the trust domain. It is a
 // streaming RPC, and will send rotated trust bundles to the client for as long
 // as the client is connected.
-// Implements the SPIFFE Workload API FetchX509SVID method.
+// Implements the SPIFFE Workload API FetchX509Bundles method.
 func (s *WorkloadAPIService) FetchX509Bundles(
 	_ *workloadpb.X509BundlesRequest,
 	srv workloadpb.SpiffeWorkloadAPI_FetchX509BundlesServer,
@@ -459,7 +459,7 @@ func (s *WorkloadAPIService) FetchX509Bundles(
 			s.log.ErrorContext(
 				ctx,
 				"FetchX509Bundles stream closed with error",
-				"err", err,
+				"error", err,
 			)
 			return
 		}
@@ -589,21 +589,21 @@ func (s *WorkloadAPIService) FetchJWTSVID(
 		return nil, trace.Wrap(err, "authenticating client")
 	}
 
+	if req.SpiffeId != "" {
+		log = log.With("requested_spiffe_id", req.SpiffeId)
+	}
 	log.InfoContext(ctx, "FetchJWTSVID request received from workload")
 	defer func() {
 		if err != nil {
-			s.log.ErrorContext(
+			log.ErrorContext(
 				ctx,
 				"FetchJWTSVID request handling failed",
-				"err", err,
+				"error", err,
 			)
 			return
 		}
-		s.log.InfoContext(ctx, "FetchJWTSVID request handled")
+		log.InfoContext(ctx, "FetchJWTSVID request handled")
 	}()
-	if req.SpiffeId == "" {
-		log = log.With("requested_spiffe_id", req.SpiffeId)
-	}
 
 	// The SPIFFE Workload API (6.2.1):
 	// > The JWTSVIDRequest request message contains a mandatory audience field,
@@ -687,7 +687,7 @@ func (s *WorkloadAPIService) FetchJWTSVID(
 			}
 		}
 		if !found {
-			log.ErrorContext(ctx, "Workload is not authorized for the specifically requested SPIFFE ID", "requested_spiffe_id", req.SpiffeId)
+			log.ErrorContext(ctx, "Workload is not authorized for the specifically requested SPIFFE ID")
 			return nil, status.Error(
 				codes.PermissionDenied,
 				"workload is not authorized for requested SPIFFE ID",
@@ -713,7 +713,7 @@ func (s *WorkloadAPIService) FetchJWTBundles(
 			s.log.ErrorContext(
 				ctx,
 				"FetchJWTBundles stream closed with error",
-				"err", err,
+				"error", err,
 			)
 			return
 		}
@@ -765,7 +765,7 @@ func (s *WorkloadAPIService) ValidateJWTSVID(
 			s.log.ErrorContext(
 				ctx,
 				"ValidateJWTSVID request handling failed",
-				"err", err,
+				"error", err,
 			)
 			return
 		}
