@@ -3100,8 +3100,8 @@ type WindowsHost struct {
 	Labels map[string]string `yaml:"labels"`
 	// AD tells if host is part of Active Directory domain
 	AD bool `yaml:"ad"`
-	// SID for the Windows desktop login selected by the user.
-	// This is only meaningful if the AD is false.
+	// SID is the Windows user's Security Identifier.
+	// Required for non-AD desktops when NLA is enabled.
 	SID string `yaml:"sid,omitempty"`
 }
 

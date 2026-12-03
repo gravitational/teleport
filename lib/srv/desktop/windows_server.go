@@ -161,8 +161,6 @@ type WindowsService struct {
 	ldapTLSConfigExpiresAt time.Time
 	ldapTLSConfigMu        sync.Mutex
 
-	nonADSIDs map[string]string
-
 	closeCtx context.Context
 	close    func()
 }
@@ -416,16 +414,6 @@ func NewWindowsService(cfg WindowsServiceConfig) (*WindowsService, error) {
 		}
 	}
 
-	nonADSIDs := make(map[string]string)
-	// If NLA is enabled, we need to build a map of non-AD hosts to their SIDs so that we can use it when generating user certs.
-	if cfg.NLA {
-		for _, host := range cfg.Heartbeat.StaticHosts {
-			if !host.AD && host.SID != "" {
-				nonADSIDs[host.Address.String()] = host.SID
-			}
-		}
-	}
-
 	s := &WindowsService{
 		cfg: cfg,
 		middleware: &authz.Middleware{
@@ -439,7 +427,6 @@ func NewWindowsService(cfg WindowsServiceConfig) (*WindowsService, error) {
 		auditCache:  newSharedDirectoryAuditCache(),
 		enableNLA:   cfg.NLA,
 		sidCache:    sidCache,
-		nonADSIDs:   nonADSIDs,
 	}
 
 	s.ca = winpki.NewCertificateStoreClient(winpki.CertificateStoreConfig{
@@ -1151,6 +1138,7 @@ func (s *WindowsService) staticHostHeartbeatInfo(host servicecfg.WindowsHost,
 				Domain: domain,
 				HostID: s.cfg.Heartbeat.HostUUID,
 				NonAD:  !host.AD,
+				SID:    host.SID,
 			})
 		if err != nil {
 			return nil, trace.Wrap(err)
@@ -1267,12 +1255,11 @@ func (s *WindowsService) generateUserCert(
 		sid = entry.sid
 		distinguishedName = entry.distinguishedName
 	} else {
-		// We don't need to add SID to the certificate if the NLA is disabled.
+		// We don't need to add SID to the certificate if NLA is disabled.
 		if s.enableNLA {
-			var ok bool
-			sid, ok = s.nonADSIDs[desktop.GetAddr()]
-			if !ok {
-				return nil, trace.BadParameter("SID is not configured for non-AD desktop %q", desktop.GetAddr())
+			sid = desktop.GetSID()
+			if sid == "" {
+				return nil, trace.BadParameter("SID is not configured for non-AD desktop %q", desktop.GetName())
 			}
 		}
 	}
@@ -1302,7 +1289,7 @@ type generateCredentialsRequest struct {
 	ad bool
 	// ttl for the certificate
 	ttl time.Duration
-	// activeDirectorySID is the SID of the Windows user
+	// sid is the SID of the Windows user
 	// specified by Username. If specified (!= ""), it is
 	// encoded in the certificate per https://go.microsoft.com/fwlink/?linkid=2189925.
 	sid string
