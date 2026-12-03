@@ -28,10 +28,12 @@ import (
 	"maps"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/gravitational/trace"
 	mcpclient "github.com/mark3labs/mcp-go/client"
@@ -307,4 +309,66 @@ func (p noopProcessor) ProcessResponse(_ context.Context, resp *JSONRPCResponse)
 
 func (p noopProcessor) ProcessNotification(_ context.Context, notif *JSONRPCNotification) mcp.JSONRPCMessage {
 	return notif
+}
+
+func TestHTTPReaderWriter_ErrorResponseWithNilID(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+
+		mcpServer := mcpserver.NewStreamableHTTPServer(mcptest.NewServer(), mcpserver.WithStateful(true))
+		listener := listenerutils.NewInMemoryListener()
+		httpServer := &http.Server{
+			Handler: http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+				if req.Method == http.MethodGet {
+					rw.WriteHeader(http.StatusMethodNotAllowed)
+					return
+				}
+				body, err := io.ReadAll(req.Body)
+				require.NoError(t, err)
+				req.Body = io.NopCloser(bytes.NewReader(body))
+				if strings.Contains(string(body), `"tools/call"`) {
+					rw.Header().Set("Content-Type", "application/json")
+					rw.WriteHeader(http.StatusBadRequest)
+					_, _ = rw.Write([]byte(`{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Bad Request: Missing session ID"}}`))
+					return
+				}
+				mcpServer.ServeHTTP(rw, req)
+			}),
+		}
+		go httpServer.Serve(listener)
+		t.Cleanup(func() {
+			httpServer.Close()
+		})
+
+		clientStdin, writeToClient := io.Pipe()
+		readFromClient, clientStdout := io.Pipe()
+		t.Cleanup(func() {
+			assert.NoError(t, trace.NewAggregate(
+				clientStdin.Close(), writeToClient.Close(),
+				readFromClient.Close(), clientStdout.Close(),
+			))
+		})
+
+		serverReaderWriter, err := NewHTTPReaderWriter(
+			ctx,
+			"http://memory/mcp",
+			mcpclienttransport.WithContinuousListening(),
+			mcpclienttransport.WithHTTPBasicClient(listener.MakeHTTPClient()),
+		)
+		require.NoError(t, err)
+		defer serverReaderWriter.Close()
+
+		proxyReaderWriter(t, NewStdioReader(readFromClient), NewStdioMessageWriter(writeToClient), serverReaderWriter, serverReaderWriter)
+
+		stdioClient := mcptest.NewStdioClient(t, clientStdin, clientStdout)
+		mcptest.MustInitializeClient(t, stdioClient)
+		synctest.Wait()
+
+		callCtx, cancelCall := context.WithTimeout(ctx, 2*time.Second)
+		defer cancelCall()
+		_, err = mcptest.CallServerTool(callCtx, stdioClient)
+		require.ErrorContains(t, err, "Bad Request: Missing session ID")
+	})
 }
