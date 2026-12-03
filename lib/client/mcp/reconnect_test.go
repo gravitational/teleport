@@ -281,25 +281,28 @@ func (r *statusRecorder) Flush() {
 }
 
 type restartableMCPHTTPServer struct {
-	baseCtx           context.Context
-	allowGet          bool
-	current           atomic.Pointer[serverGeneration]
-	get404Count       atomic.Uint32
-	getNoSessionCount atomic.Uint32
-	post404Count      atomic.Uint32
+	baseCtx               context.Context
+	allowGet              bool
+	restartAfterFirstInit atomic.Bool
+	current               atomic.Pointer[serverGeneration]
+	get404Count           atomic.Uint32
+	getNoSessionCount     atomic.Uint32
+	post404Count          atomic.Uint32
 
-	mu           sync.Mutex
-	get404Signal chan struct{}
-	sessionIDs   []string
-	initReqCount int
+	mu                 sync.Mutex
+	get404Signal       chan struct{}
+	sessionIDs         []string
+	initReqCount       int
+	initNotifBySession map[string]int
 }
 
 func newRestartableMCPHTTPServer(t *testing.T, baseCtx context.Context, allowGet bool) *restartableMCPHTTPServer {
 	t.Helper()
 	s := &restartableMCPHTTPServer{
-		baseCtx:      baseCtx,
-		allowGet:     allowGet,
-		get404Signal: make(chan struct{}),
+		baseCtx:            baseCtx,
+		allowGet:           allowGet,
+		get404Signal:       make(chan struct{}),
+		initNotifBySession: make(map[string]int),
 	}
 	t.Cleanup(func() {
 		if cur := s.current.Load(); cur != nil {
@@ -346,6 +349,12 @@ func (s *restartableMCPHTTPServer) recordedInitCount() int {
 	return s.initReqCount
 }
 
+func (s *restartableMCPHTTPServer) recordedInitNotifCount(sessionID string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.initNotifBySession[sessionID]
+}
+
 func (s *restartableMCPHTTPServer) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	if req.Method == http.MethodGet && !s.allowGet {
 		rw.WriteHeader(http.StatusMethodNotAllowed)
@@ -360,11 +369,14 @@ func (s *restartableMCPHTTPServer) ServeHTTP(rw http.ResponseWriter, req *http.R
 
 	sessionHdr := req.Header.Get(mcpclienttransport.HeaderKeySessionID)
 	isInit := false
+	isInitNotif := false
 	if req.Method == http.MethodPost {
 		body, _ := io.ReadAll(req.Body)
 		req.Body = io.NopCloser(bytes.NewReader(body))
 		if strings.Contains(string(body), `"method":"initialize"`) {
 			isInit = true
+		} else if strings.Contains(string(body), `"method":"notifications/initialized"`) {
+			isInitNotif = true
 		}
 	}
 
@@ -402,6 +414,11 @@ func (s *restartableMCPHTTPServer) ServeHTTP(rw http.ResponseWriter, req *http.R
 			}
 			return
 		}
+		if isInitNotif {
+			s.mu.Lock()
+			s.initNotifBySession[sessionHdr]++
+			s.mu.Unlock()
+		}
 	}
 
 	rec := &statusRecorder{ResponseWriter: rw, status: http.StatusOK}
@@ -416,6 +433,9 @@ func (s *restartableMCPHTTPServer) ServeHTTP(rw http.ResponseWriter, req *http.R
 			s.sessionIDs = append(s.sessionIDs, sid)
 		}
 		s.mu.Unlock()
+	}
+	if isInit && s.restartAfterFirstInit.CompareAndSwap(true, false) {
+		s.restart("1.0.0")
 	}
 }
 
@@ -611,6 +631,51 @@ func TestProxyStdioConn_httpSessionTerminated(t *testing.T) {
 
 			_, err := mcptest.CallServerTool(ctx, stdioClient)
 			require.ErrorContains(t, err, "transport closed")
+		})
+	})
+
+	t.Run("initialized notification 404 is not resent after replay", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			ctx := t.Context()
+			app := newAppFromURI(t, "some-mcp", "mcp+http://127.0.0.1:8888/mcp")
+
+			mcpSrv := newRestartableMCPHTTPServer(t, ctx, false)
+			mcpSrv.restartAfterFirstInit.Store(true)
+			listener := listenerutils.NewInMemoryListener()
+			httpServer := http.Server{Handler: mcpSrv}
+			t.Cleanup(func() { httpServer.Close() })
+			go httpServer.Serve(listener)
+
+			clientStdioSource, clientStdioDest := mustMakeConnPair(t)
+			proxyError := make(chan error, 1)
+			go func() {
+				proxyError <- ProxyStdioConn(ctx, ProxyStdioConnConfig{
+					ClientStdio: clientStdioDest,
+					GetApp: func(context.Context) (types.Application, error) {
+						return app, nil
+					},
+					DialServer: func(context.Context) (net.Conn, error) {
+						return listener.DialContext(ctx, "tcp", "")
+					},
+					AutoReconnect: true,
+				})
+			}()
+
+			stdioClient := mcptest.NewStdioClientFromConn(t, clientStdioSource)
+			mcptest.MustInitializeClient(t, stdioClient)
+			mcptest.MustCallServerTool(t, stdioClient)
+			synctest.Wait()
+
+			require.Equal(t, uint32(1), mcpSrv.post404Count.Load())
+			sessionIDs := mcpSrv.recordedSessionIDs()
+			require.Len(t, sessionIDs, 2)
+			require.Equal(t, 2, mcpSrv.recordedInitCount())
+			require.Equal(t, 0, mcpSrv.recordedInitNotifCount(sessionIDs[0]))
+			require.Equal(t, 1, mcpSrv.recordedInitNotifCount(sessionIDs[1]))
+
+			stdioClient.Close()
+			synctest.Wait()
+			require.NoError(t, <-proxyError)
 		})
 	})
 }

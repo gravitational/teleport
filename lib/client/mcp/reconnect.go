@@ -234,6 +234,11 @@ func (r *serverConnWithAutoReconnect) handleSessionTerminatedLocked(ctx context.
 	if err != nil {
 		return trace.Wrap(err)
 	}
+	if notif, ok := msg.(*mcputils.JSONRPCNotification); ok && notif == r.initNotification {
+		// replayInitializeLocked already sent the cached initialized notification
+		// on the new session.
+		return nil
+	}
 	return trace.Wrap(writer.WriteMessage(ctx, msg))
 }
 
