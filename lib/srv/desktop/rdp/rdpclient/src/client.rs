@@ -31,7 +31,8 @@ use ironrdp_connector::connection_activation::{
 };
 use ironrdp_connector::credssp::{KdcResolution, KerberosConfig};
 use ironrdp_connector::{
-    Config, ConnectorError, ConnectorErrorKind, Credentials, DesktopSize, SmartCardIdentity,
+    AudioPlaybackMode, Config, ConnectorError, ConnectorErrorKind, Credentials, DesktopSize,
+    SmartCardIdentity,
 };
 use ironrdp_core::{encode_vec, EncodeError, MonotonicInstant};
 use ironrdp_core::{function, WriteBuf};
@@ -1546,8 +1547,13 @@ fn create_config(params: &ConnectParams, pin: String, cgo_handle: CgoHandle) -> 
         enable_tls: true,
         enable_credssp: params.ad && params.nla,
         enable_standard_rdp_security: false,
+        #[expect(
+            deprecated,
+            reason = "a `Config` literal must name every field, including the deprecated one"
+        )]
         enable_audio_playback: false,
         enable_audio_capture: false,
+        audio_playback_mode: Some(AudioPlaybackMode::Disabled),
         timezone_info: TimezoneInfo::default(),
         credentials: Credentials::SmartCard {
             config: params.ad.then(|| SmartCardIdentity {

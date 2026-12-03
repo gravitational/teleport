@@ -21,19 +21,19 @@ lto = "thin"
 [workspace.dependencies]
 # Note: To use a local IronRDP repository as a crate (for example, ironrdp-cliprdr), define the dependency as follows:
 # ironrdp-cliprdr = { path = "/path/to/local/IronRDP/crates/ironrdp-cliprdr" }
-ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-rdpdr = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
-ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b", features = ["rustls"] }
-ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "f1e218e58dc60c0579a8aba25e67077bf80be32b" }
+ironrdp-cliprdr = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-connector = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-core = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-displaycontrol = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-dvc = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-graphics = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-pdu = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-rdpdr = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-rdpsnd = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-session = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-svc = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
+ironrdp-tls = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e", features = ["rustls"] }
+ironrdp-tokio = { git = "https://github.com/Devolutions/IronRDP", rev = "a3d06369ddf8b4552f7fb8012be437f77064110e" }
 
 [patch.crates-io]
 sspi = { git = "https://github.com/Devolutions/sspi-rs", rev = "f7769f9c0223344ac4fc2295a4420b247ef532ca" }
