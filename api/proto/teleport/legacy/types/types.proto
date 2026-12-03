@@ -6994,6 +6994,11 @@ message WindowsDesktopSpecV3 {
   // on this host. In most cases this should be unspecified, in which
   // case Teleport will fill the browser window.
   Resolution ScreenSize = 5 [(gogoproto.jsontag) = "screen_size,omitempty"];
+  // SID is the Windows user's Security Identifier.
+  // For Active Directory joined desktops, this field can be omitted
+  // because the SID can be retrieved from LDAP. For non-AD desktops,
+  // this field must be provided when NLA is enabled.
+  string SID = 6 [(gogoproto.jsontag) = "sid,omitempty"];
 }
 
 // DynamicWindowsDesktopV1 represents a dynamic windows host for desktop access.
@@ -7024,6 +7029,11 @@ message DynamicWindowsDesktopSpecV1 {
   // on this host. In most cases this should be unspecified, in which
   // case Teleport will fill the browser window.
   Resolution ScreenSize = 5 [(gogoproto.jsontag) = "screen_size,omitempty"];
+  // SID is the Windows user's Security Identifier.
+  // For Active Directory joined desktops, this field can be omitted
+  // because the SID can be retrieved from LDAP. For non-AD desktops,
+  // this field must be provided when NLA is enabled.
+  string SID = 6 [(gogoproto.jsontag) = "sid,omitempty"];
 }
 
 message Resolution {

@@ -86,8 +86,8 @@ type WindowsHost struct {
 	Address utils.NetAddr
 	// AD is true if the host is part of the Active Directory domain
 	AD bool
-	// SID is the SID for the Windows desktop login selected by the user.
-	// This is only meaningful if the AD is false.
+	// SID is the Windows user's Security Identifier.
+	// Required for non-AD desktops when NLA is enabled.
 	SID string
 	// Labels to be applied to the host
 	Labels map[string]string
