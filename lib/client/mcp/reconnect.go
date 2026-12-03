@@ -20,12 +20,14 @@ package mcp
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 
 	"github.com/gravitational/trace"
 	mcpclienttransport "github.com/mark3labs/mcp-go/client/transport"
@@ -158,13 +160,14 @@ type serverConnWithAutoReconnect struct {
 	closeCtx       context.Context
 	closeCtxCancel context.CancelFunc
 
-	mu                  sync.Mutex
-	serverMessageWriter mcputils.MessageWriter
-	serverMessageReader *mcputils.MessageReader
-	firstConnectionDone bool
-	initRequest         *mcputils.JSONRPCRequest
-	initResponse        *mcp.InitializeResult
-	initNotification    *mcputils.JSONRPCNotification
+	mu                    sync.Mutex
+	serverTransportReader mcputils.TransportReader
+	serverMessageWriter   mcputils.MessageWriter
+	serverMessageReader   *mcputils.MessageReader
+	firstConnectionDone   bool
+	initRequest           *mcputils.JSONRPCRequest
+	initResponse          *mcp.InitializeResult
+	initNotification      *mcputils.JSONRPCNotification
 }
 
 func newServerConnWithAutoReconnect(parentCtx context.Context, cfg ProxyStdioConnConfig) (*serverConnWithAutoReconnect, error) {
@@ -201,7 +204,79 @@ func (r *serverConnWithAutoReconnect) WriteMessage(ctx context.Context, msg mcp.
 	if err != nil {
 		return trace.Wrap(err)
 	}
+	if err := writer.WriteMessage(ctx, msg); err != nil {
+		if errors.Is(err, mcpclienttransport.ErrSessionTerminated) {
+			return trace.Wrap(r.handleSessionTerminatedLocked(ctx, msg, err))
+		}
+		return trace.Wrap(err)
+	}
+	return nil
+}
+
+func (r *serverConnWithAutoReconnect) handleSessionTerminatedLocked(ctx context.Context, msg mcp.JSONRPCMessage, writeErr error) error {
+	r.serverMessageWriter = nil
+	r.serverMessageReader = nil
+	if r.serverTransportReader != nil {
+		_ = r.serverTransportReader.Close()
+		r.serverTransportReader = nil
+	}
+	if !r.canRetryLocked() {
+		r.Logger.InfoContext(ctx, "Lost server session, closing...")
+		r.ClientStdio.Close()
+		return trace.Wrap(writeErr)
+	}
+	if !r.initializedLocked() {
+		return trace.Wrap(writeErr)
+	}
+
+	r.Logger.InfoContext(ctx, "Lost server session, re-initializing...")
+	writer, err := r.getServerRequestWriterLocked(ctx)
+	if err != nil {
+		return trace.Wrap(err)
+	}
 	return trace.Wrap(writer.WriteMessage(ctx, msg))
+}
+
+// httpSessionTerminatedRoundTripper detects MCP Streamable HTTP 404 responses
+// (session terminated) and cancels the transport context immediately so mcp-go
+// stops retrying sessionless GET requests and triggers session reset.
+type httpSessionTerminatedRoundTripper struct {
+	base              http.RoundTripper
+	sessionTerminated *atomic.Bool
+	cancelTransport   context.CancelFunc
+}
+
+func (rt *httpSessionTerminatedRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if rt.sessionTerminated.Load() {
+		return nil, mcpclienttransport.ErrSessionTerminated
+	}
+	resp, err := rt.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode == http.StatusNotFound &&
+		req.Method != http.MethodDelete &&
+		req.Header.Get(mcpclienttransport.HeaderKeySessionID) != "" {
+		rt.sessionTerminated.Store(true)
+		// mcp-go discards 404 responses without closing resp.Body.
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		rt.cancelTransport()
+	}
+	return resp, nil
+}
+
+type cancelOnCloseHTTPTransport struct {
+	*mcputils.HTTPReaderWriter
+	cancel     context.CancelFunc
+	httpClient *http.Client
+}
+
+func (t *cancelOnCloseHTTPTransport) Close() error {
+	t.cancel()
+	err := t.HTTPReaderWriter.Close()
+	t.httpClient.CloseIdleConnections()
+	return trace.Wrap(err)
 }
 
 func (r *serverConnWithAutoReconnect) makeServerTransport(ctx context.Context) (mcputils.TransportReader, mcputils.MessageWriter, error) {
@@ -220,19 +295,31 @@ func (r *serverConnWithAutoReconnect) makeServerTransport(ctx context.Context) (
 		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
 			return r.DialServer(ctx)
 		}
+		transportCtx, cancelTransport := context.WithCancel(r.closeCtx)
+		httpClient := &http.Client{
+			Transport: &httpSessionTerminatedRoundTripper{
+				base:              transport,
+				sessionTerminated: &atomic.Bool{},
+				cancelTransport:   cancelTransport,
+			},
+		}
 		httpReaderWriter, err := mcputils.NewHTTPReaderWriter(
-			r.closeCtx,
+			transportCtx,
 			"http://localhost", // does not matter with the custom transport.
-			mcpclienttransport.WithHTTPBasicClient(&http.Client{
-				Transport: transport,
-			}),
+			mcpclienttransport.WithHTTPBasicClient(httpClient),
 			mcpclienttransport.WithContinuousListening(),
 			mcpclienttransport.WithHTTPHeaders(r.HTTPHeaders),
 		)
 		if err != nil {
+			cancelTransport()
 			return nil, nil, trace.Wrap(err)
 		}
-		return httpReaderWriter, httpReaderWriter, nil
+		wrapped := &cancelOnCloseHTTPTransport{
+			HTTPReaderWriter: httpReaderWriter,
+			cancel:           cancelTransport,
+			httpClient:       httpClient,
+		}
+		return wrapped, wrapped, nil
 
 	default:
 		serverConn, err := r.DialServer(ctx)
@@ -299,13 +386,18 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 	}
 
 	// This should never fail as long the correct config is passed in.
-	r.serverMessageReader, err = mcputils.NewMessageReader(mcputils.MessageReaderConfig{
+	var reader *mcputils.MessageReader
+	reader, err = mcputils.NewMessageReader(mcputils.MessageReaderConfig{
 		Transport: serverTransportReader,
 		// OnClose is called when server connection is dead or if any handler
 		// fails. Teleport Proxy automatically closes the connection when tsh
 		// session is expired.
 		OnClose: func() {
 			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.serverMessageReader != reader {
+				return
+			}
 			if r.canRetryLocked() {
 				r.Logger.InfoContext(ctx, "Lost server session, resetting...")
 			} else {
@@ -313,7 +405,8 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 				r.ClientStdio.Close()
 			}
 			r.serverMessageWriter = nil
-			r.mu.Unlock()
+			r.serverMessageReader = nil
+			r.serverTransportReader = nil
 		},
 		Logger:       r.Logger.With("server", "stdout"),
 		OnParseError: mcputils.LogAndIgnoreParseError(r.Logger),
@@ -329,6 +422,8 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 		serverTransportReader.Close()
 		return nil, trace.Wrap(err)
 	}
+	r.serverTransportReader = serverTransportReader
+	r.serverMessageReader = reader
 
 	go r.serverMessageReader.Run(r.closeCtx)
 

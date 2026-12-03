@@ -180,6 +180,8 @@ func (r *httpSSEResponseReplacer) Read(p []byte) (int, error) {
 type HTTPReaderWriter struct {
 	targetClient   *mcpclienttransport.StreamableHTTP
 	messagesToRead chan string
+	transportCtx   context.Context
+	cancel         context.CancelFunc
 }
 
 // NewHTTPReaderWriter creates a new HTTPReaderWriter that implements
@@ -190,9 +192,11 @@ func NewHTTPReaderWriter(
 	serverURL string,
 	opts ...mcpclienttransport.StreamableHTTPCOption,
 ) (*HTTPReaderWriter, error) {
+	transportCtx, cancel := context.WithCancel(ctx)
 	// Use a real client transport from mcp-go to avoid writing custom logic.
 	targetClient, err := mcpclienttransport.NewStreamableHTTP(serverURL, opts...)
 	if err != nil {
+		cancel()
 		return nil, trace.Wrap(err)
 	}
 
@@ -200,17 +204,23 @@ func NewHTTPReaderWriter(
 		targetClient: targetClient,
 		// Normally only one message at a time. Use a small buffer just in case.
 		messagesToRead: make(chan string, 10),
+		transportCtx:   transportCtx,
+		cancel:         cancel,
 	}
 
 	// Notification will only be received if mcpclienttransport.WithContinuousListening
 	// is set and the listen (GET) request is successful.
 	h.targetClient.SetNotificationHandler(func(notification mcp.JSONRPCNotification) {
 		if err := h.sendMessageToRead(notification); err != nil {
+			if errors.Is(err, io.EOF) {
+				return
+			}
 			// Error should never happen. Log a warning just in case.
-			slog.WarnContext(ctx, "failed to marshal msg", "error", err)
+			slog.WarnContext(transportCtx, "failed to marshal msg", "error", err)
 		}
 	})
-	if err := h.targetClient.Start(ctx); err != nil {
+	if err := h.targetClient.Start(transportCtx); err != nil {
+		cancel()
 		return nil, trace.Wrap(err)
 	}
 	return h, nil
@@ -221,8 +231,12 @@ func (h *HTTPReaderWriter) sendMessageToRead(msg any) error {
 	if err != nil {
 		return trace.Wrap(err)
 	}
-	h.messagesToRead <- string(data)
-	return nil
+	select {
+	case h.messagesToRead <- string(data):
+		return nil
+	case <-h.transportCtx.Done():
+		return io.EOF
+	}
 }
 
 // WriteMessage sends out a HTTP request to target. WriteMessage implements
@@ -238,6 +252,15 @@ func (h *HTTPReaderWriter) WriteMessage(ctx context.Context, msg mcp.JSONRPCMess
 		})
 		if err != nil {
 			return trace.Wrap(err)
+		}
+		if resp.ID.IsNil() {
+			if resp.Error == nil {
+				return trace.BadParameter("received response without id for request %s", v.ID.String())
+			}
+			// A server error response with `"id": null` (e.g. HTTP 400 on
+			// missing session ID) would otherwise be treated as a notification
+			// by MessageReader and leave the pending request hanging.
+			resp.ID = v.ID
 		}
 		return trace.Wrap(h.sendMessageToRead(resp))
 
@@ -268,6 +291,8 @@ func (h *HTTPReaderWriter) ReadMessage(ctx context.Context) (string, error) {
 	select {
 	case <-ctx.Done():
 		return "", io.EOF
+	case <-h.transportCtx.Done():
+		return "", io.EOF
 	case msg := <-h.messagesToRead:
 		return msg, nil
 	}
@@ -275,5 +300,6 @@ func (h *HTTPReaderWriter) ReadMessage(ctx context.Context) (string, error) {
 
 // Close implements TransportReader.
 func (h *HTTPReaderWriter) Close() error {
+	h.cancel()
 	return trace.Wrap(h.targetClient.Close())
 }
