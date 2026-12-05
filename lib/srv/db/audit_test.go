@@ -193,7 +193,24 @@ func TestAuditMySQL(t *testing.T) {
 	require.NoError(t, err)
 	requireQueryEventWithDBName(t, testCtx, libevents.DatabaseSessionQueryCode, "select 1", "")
 
-	// Switch to another database.
+	// A COM_QUERY database switch takes effect only if the server accepts it.
+	_, err = mysql.Execute("USE alpha")
+	require.NoError(t, err)
+	requireQueryEvent(t, testCtx, libevents.DatabaseSessionQueryCode, "USE alpha")
+
+	_, err = mysql.Execute("SELECT DATABASE()")
+	require.NoError(t, err)
+	requireQueryEventWithDBName(t, testCtx, libevents.DatabaseSessionQueryCode, "SELECT DATABASE()", "alpha")
+
+	_, err = mysql.Execute("USE nonexistent")
+	require.Error(t, err)
+	requireQueryEvent(t, testCtx, libevents.DatabaseSessionQueryCode, "USE nonexistent")
+
+	_, err = mysql.Execute("SELECT DATABASE()")
+	require.NoError(t, err)
+	requireQueryEventWithDBName(t, testCtx, libevents.DatabaseSessionQueryCode, "SELECT DATABASE()", "alpha")
+
+	// Switch to another database with COM_INIT_DB.
 	err = mysql.UseDB("foo")
 	require.NoError(t, err)
 	requireEvent(t, testCtx, libevents.MySQLInitDBCode)
@@ -202,6 +219,14 @@ func TestAuditMySQL(t *testing.T) {
 	_, err = mysql.Execute("select 2")
 	require.NoError(t, err)
 	requireQueryEventWithDBName(t, testCtx, libevents.DatabaseSessionQueryCode, "select 2", "foo")
+
+	// A rejected COM_INIT_DB must also retain the last accepted database.
+	err = mysql.UseDB("nonexistent")
+	require.Error(t, err)
+	requireEvent(t, testCtx, libevents.MySQLInitDBCode)
+	_, err = mysql.Execute("select 3")
+	require.NoError(t, err)
+	requireQueryEventWithDBName(t, testCtx, libevents.DatabaseSessionQueryCode, "select 3", "foo")
 
 	// Closing connection should trigger session end event.
 	err = mysql.Close()

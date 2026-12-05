@@ -53,6 +53,10 @@ type Engine struct {
 	common.EngineConfig
 	// proxyConn is a client connection.
 	proxyConn *server.Conn
+
+	// switches tracks the confirmed audit context as commands and replies
+	// pass through the two halves of this connection.
+	switches databaseSwitches
 }
 
 // InitializeConnection initializes the engine with client connection.
@@ -149,14 +153,17 @@ func (e *Engine) HandleConnection(ctx context.Context, sessionCtx *common.Sessio
 	}
 
 	e.Audit.OnSessionStart(e.Context, sessionCtx, nil)
-	defer e.Audit.OnSessionEnd(e.Context, sessionCtx)
+	e.switches.session = sessionCtx
+	defer func() { e.Audit.OnSessionEnd(e.Context, e.switches.current()) }()
 
 	observe()
 
 	// Copy between the connections.
 	clientErrCh := make(chan error, 1)
 	serverErrCh := make(chan error, 1)
-	go e.receiveFromClient(e.proxyConn.Conn, serverConn, clientErrCh, sessionCtx)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go e.receiveFromClient(ctx, e.proxyConn.Conn, serverConn, clientErrCh, sessionCtx)
 	go e.receiveFromServer(serverConn, e.proxyConn.Conn, serverErrCh, sessionCtx)
 	select {
 	case err := <-clientErrCh:
@@ -248,7 +255,7 @@ func withClientCapabilities(caps ...uint32) func(conn *client.Conn) error {
 
 // receiveFromClient relays protocol messages received from MySQL client
 // to MySQL database.
-func (e *Engine) receiveFromClient(clientConn, serverConn net.Conn, clientErrCh chan<- error, sessionCtx *common.Session) {
+func (e *Engine) receiveFromClient(ctx context.Context, clientConn, serverConn net.Conn, clientErrCh chan<- error, sessionCtx *common.Session) {
 	log := e.Log.With(
 		"from", "client",
 		"client", clientConn.RemoteAddr(),
@@ -274,10 +281,13 @@ func (e *Engine) receiveFromClient(clientConn, serverConn net.Conn, clientErrCh 
 		}
 
 		msgFromClient.Inc()
+		sessionCtx := e.switches.current()
+		var target string
 
 		switch pkt := packet.(type) {
 		case *protocol.Query:
 			e.Audit.OnQuery(e.Context, sessionCtx, common.Query{Query: pkt.Query()})
+			target = useDatabase(pkt.Query())
 		case *protocol.ChangeUser:
 			// MySQL protocol includes COM_CHANGE_USER command that allows to
 			// re-authenticate connection as a different user. It is not
@@ -293,13 +303,8 @@ func (e *Engine) receiveFromClient(clientConn, serverConn net.Conn, clientErrCh 
 			return
 
 		case *protocol.InitDB:
-			// Update DatabaseName when switching to another so the audit logs
-			// are up to date. E.g.:
-			// mysql> use foo;
-			// mysql> select * from users;
-			sessionCtx.DatabaseName = pkt.SchemaName()
-
-			e.Audit.EmitEvent(e.Context, makeInitDBEvent(sessionCtx, pkt))
+			target = pkt.SchemaName()
+			e.Audit.EmitEvent(e.Context, makeInitDBEvent(sessionCtx.WithDatabase(target), pkt))
 		case *protocol.CreateDB:
 			e.Audit.EmitEvent(e.Context, makeCreateDBEvent(sessionCtx, pkt))
 		case *protocol.DropDB:
@@ -335,11 +340,45 @@ func (e *Engine) receiveFromClient(clientConn, serverConn net.Conn, clientErrCh 
 			// are required. See above comments for StatementExecutePacket.
 			e.Audit.EmitEvent(e.Context, makeStatementBulkExecuteEvent(sessionCtx, pkt))
 		}
-		_, err = protocol.WritePacket(packet.Bytes(), serverConn)
+		raw := packet.Bytes()
+		if len(raw) == 4 || raw[3] != 0 {
+			if _, err := protocol.WritePacket(raw, serverConn); err != nil {
+				clientErrCh <- err
+				return
+			}
+			continue
+		}
+		command := raw[4]
+		// Only the first frame contains a command byte. Forward the rest
+		// unchanged and use the final sequence to identify the reply.
+		for len(raw)-4 == mysql.MaxPayloadLen {
+			if _, err := protocol.WritePacket(raw, serverConn); err != nil {
+				clientErrCh <- err
+				return
+			}
+			raw, _, err = protocol.ReadPacket(clientConn)
+			if err != nil {
+				clientErrCh <- err
+				return
+			}
+			msgFromClient.Inc()
+			target = "" // A prefix of a SQL statement cannot establish its target.
+		}
+		done := e.switches.command(command, raw[3]+1, target)
+		_, err = protocol.WritePacket(raw, serverConn)
 		if err != nil {
 			log.ErrorContext(e.Context, "Failed to write server packet", "error", err)
 			clientErrCh <- err
 			return
+		}
+		if done != nil {
+			// Even if the driver has already sent its next query, audit it
+			// only once the switch's reply has been observed.
+			select {
+			case <-done:
+			case <-ctx.Done():
+				return
+			}
 		}
 	}
 }
@@ -363,16 +402,18 @@ func (e *Engine) receiveFromServer(serverConn, clientConn net.Conn, serverErrCh 
 		defer copyReader.Close()
 
 		var count int64
+		var reply replyBoundary
 		defer func() {
 			log.DebugContext(e.Context, "Stopped parsing messages from server", "parsed_total", count)
 		}()
 
 		for {
-			_, _, err := protocol.ReadPacket(copyReader)
+			packet, typ, err := protocol.ReadPacket(copyReader)
 			if err != nil {
 				return
 			}
 
+			e.switches.observeReply(&reply, packet, typ)
 			count += 1
 			messagesCounter.Inc()
 		}
