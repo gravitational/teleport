@@ -27,11 +27,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-mysql-org/go-mysql/mysql"
 	"github.com/gravitational/trace"
 	"github.com/stretchr/testify/require"
 
 	"github.com/gravitational/teleport/api/types"
 	"github.com/gravitational/teleport/lib/modules"
+	"github.com/gravitational/teleport/lib/srv/db/common"
 	"github.com/gravitational/teleport/lib/utils/log/logtest"
 )
 
@@ -192,5 +194,72 @@ func TestFetchMySQLVersionDoesntBlock(t *testing.T) {
 		require.Contains(t, err.Error(), "i/o timeout")
 	case <-time.After(5 * time.Second):
 		require.FailNow(t, "connection should return before")
+	}
+}
+
+func TestUseDatabase(t *testing.T) {
+	for query, want := range map[string]string{
+		"USE alpha":           "alpha",
+		"  use `a``b c` ; ":   "a`b c",
+		"USE α":               "α",
+		"USE alpha; USE beta": "",
+		"SELECT 'USE alpha'":  "",
+	} {
+		require.Equal(t, want, useDatabase(query), query)
+	}
+}
+
+func TestDatabaseSwitchReply(t *testing.T) {
+	expectDone := func(done <-chan struct{}) {
+		t.Helper()
+		select {
+		case <-done:
+		default:
+			t.Fatal("switch did not receive its response")
+		}
+	}
+	ok := []byte{mysql.OK_HEADER, 0, 0, 2, 0, 0, 0}
+	eof := []byte{mysql.EOF_HEADER, 0, 0, 2, 0}
+	for _, moreRows := range []bool{false, true} {
+		s := databaseSwitches{session: &common.Session{DatabaseName: "alpha"}}
+		var boundary replyBoundary
+		reply := func(seq byte, payload []byte) {
+			s.observeReply(&boundary, append([]byte{byte(len(payload)), 0, 0, seq}, payload...), payload[0])
+		}
+		s.command(mysql.COM_QUERY, 1, "")
+		done := s.command(mysql.COM_INIT_DB, 1, "beta")
+		reply(1, []byte{1}) // column count
+		reply(2, []byte{3, 'd', 'e', 'f'})
+		reply(3, eof)
+		for seq := 4; seq <= 255; seq++ {
+			reply(byte(seq), []byte{1, 'x'})
+		}
+		if moreRows {
+			reply(0, []byte{1, 'x'})
+			reply(1, ok) // row with an empty first field at the sequence rollover
+			reply(2, eof)
+		} else {
+			reply(0, eof)
+		}
+		select {
+		case <-done:
+			t.Fatal("accepted a result row as the switch response")
+		default:
+		}
+		reply(1, []byte{mysql.ERR_HEADER, 0x19, 0x04})
+		expectDone(done)
+		require.Equal(t, "alpha", s.current().DatabaseName)
+
+		// A normal OK completes before a two-frame command whose response
+		// starts at sequence 2, contiguous with the preceding OK.
+		s.command(mysql.COM_QUERY, 1, "")
+		reply(1, ok)
+		done = s.command(mysql.COM_QUERY, 2, "")
+		reply(2, ok)
+		expectDone(done)
+		done = s.command(mysql.COM_INIT_DB, 1, "beta")
+		reply(1, ok)
+		expectDone(done)
+		require.Equal(t, "beta", s.current().DatabaseName)
 	}
 }

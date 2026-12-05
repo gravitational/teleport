@@ -305,9 +305,20 @@ type testHandler struct {
 	usersMappingMu sync.Mutex
 }
 
+func (h *testHandler) UseDB(name string) error {
+	if name == "nonexistent" {
+		return mysql.NewDefaultError(mysql.ER_BAD_DB_ERROR, name)
+	}
+	return nil
+}
+
 func (h *testHandler) HandleQuery(query string) (*mysql.Result, error) {
 	h.log.DebugContext(context.Background(), "Received query", "query", query)
 	atomic.AddUint32(&h.queryCount, 1)
+
+	if query == "USE nonexistent" {
+		return nil, h.UseDB("nonexistent")
+	}
 
 	// When getting a "show tables" query, construct the response in a way
 	// which previously caused server packets parsing logic to fail.
