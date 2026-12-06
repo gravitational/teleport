@@ -20,6 +20,7 @@ import (
 	"context"
 
 	"github.com/gravitational/trace"
+	"golang.org/x/oauth2"
 
 	"github.com/gravitational/teleport/api/constants"
 	"github.com/gravitational/teleport/api/types"
@@ -42,7 +43,12 @@ func handleOIDCConnector(c *authclient.Client, connBytes []byte) (*AuthRequestIn
 	return requestInfo, nil
 }
 
-func oidcTest(c *authclient.Client, connector types.OIDCConnector) (*AuthRequestInfo, error) {
+// oidcAuthRequestCreator is the subset of the auth client used by oidcTest.
+type oidcAuthRequestCreator interface {
+	CreateOIDCAuthRequest(ctx context.Context, req types.OIDCAuthRequest) (*types.OIDCAuthRequest, error)
+}
+
+func oidcTest(c oidcAuthRequestCreator, connector types.OIDCConnector) (*AuthRequestInfo, error) {
 	ctx := context.Background()
 	// get connector spec
 	var spec types.OIDCConnectorSpecV3
@@ -71,6 +77,11 @@ func oidcTest(c *authclient.Client, connector types.OIDCConnector) (*AuthRequest
 			RouteToCluster:    req.RouteToCluster,
 			SSOTestFlow:       true,
 			ConnectorSpec:     &spec,
+			// The auth server requires a verifier to compute the code
+			// challenge when the connector has pkce_mode enabled. It is
+			// stored with the auth request and used by the auth server for
+			// the code exchange, so tctl does not need to keep it.
+			PkceVerifier: oauth2.GenerateVerifier(),
 		}
 
 		request, err := c.CreateOIDCAuthRequest(ctx, oidcRequest)
