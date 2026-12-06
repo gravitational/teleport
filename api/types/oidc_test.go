@@ -21,6 +21,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/gravitational/teleport/api/constants"
 	"github.com/gravitational/teleport/api/types/wrappers"
 )
 
@@ -110,6 +111,101 @@ func TestOIDCValidate(t *testing.T) {
 			require.NoError(t, err)
 
 			test.errAssertion(t, connector.Validate())
+		})
+	}
+}
+
+func TestOIDCClientSecretRequirement(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		clientSecret string
+		pkceMode     constants.OIDCPKCEMode
+		errAssertion require.ErrorAssertionFunc
+	}{
+		{
+			name:         "secret without PKCE",
+			clientSecret: "secret",
+			errAssertion: require.NoError,
+		},
+		{
+			name:         "no secret without PKCE",
+			errAssertion: require.Error,
+		},
+		{
+			name:         "no secret with PKCE disabled",
+			pkceMode:     constants.OIDCPKCEModeDisabled,
+			errAssertion: require.Error,
+		},
+		{
+			name:         "no secret with PKCE enabled (public client)",
+			pkceMode:     constants.OIDCPKCEModeEnabled,
+			errAssertion: require.NoError,
+		},
+		{
+			name:         "secret with PKCE enabled (confidential client)",
+			clientSecret: "secret",
+			pkceMode:     constants.OIDCPKCEModeEnabled,
+			errAssertion: require.NoError,
+		},
+		{
+			name:         "file URL secret is still rejected with PKCE enabled",
+			clientSecret: "file:///etc/secret",
+			pkceMode:     constants.OIDCPKCEModeEnabled,
+			errAssertion: require.Error,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := NewOIDCConnector("test-connector", OIDCConnectorSpecV3{
+				ClientID:     "testid",
+				ClientSecret: test.clientSecret,
+				PKCEMode:     string(test.pkceMode),
+				ClaimsToRoles: []ClaimMapping{
+					{Claim: "groups", Value: "*", Roles: []string{"requester"}},
+				},
+				RedirectURLs: wrappers.Strings{"https://example.com/proxy/oidc/callback"},
+			})
+			test.errAssertion(t, err)
+		})
+	}
+}
+
+func TestOIDCWithoutSecrets(t *testing.T) {
+	t.Parallel()
+
+	newConnector := func(t *testing.T, clientSecret string) *OIDCConnectorV3 {
+		c, err := NewOIDCConnector("test-connector", OIDCConnectorSpecV3{
+			ClientID:     "testid",
+			ClientSecret: clientSecret,
+			PKCEMode:     string(constants.OIDCPKCEModeEnabled),
+			ClaimsToRoles: []ClaimMapping{
+				{Claim: "groups", Value: "*", Roles: []string{"requester"}},
+			},
+			RedirectURLs: wrappers.Strings{"https://example.com/proxy/oidc/callback"},
+			MFASettings: &OIDCConnectorMFASettings{
+				Enabled:      true,
+				ClientId:     "mfa-id",
+				ClientSecret: "mfa-secret",
+			},
+		})
+		require.NoError(t, err)
+		return c.(*OIDCConnectorV3)
+	}
+
+	for _, clientSecret := range []string{"", "secret"} {
+		t.Run("client_secret="+clientSecret, func(t *testing.T) {
+			c := newConnector(t, clientSecret)
+
+			redacted := c.WithoutSecrets().(*OIDCConnectorV3)
+			require.Empty(t, redacted.GetClientSecret())
+			require.Empty(t, redacted.Spec.MFASettings.ClientSecret)
+
+			// The original connector must keep its secrets.
+			require.Equal(t, clientSecret, c.GetClientSecret())
+			require.Equal(t, "mfa-secret", c.Spec.MFASettings.ClientSecret)
 		})
 	}
 }

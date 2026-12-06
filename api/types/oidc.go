@@ -224,7 +224,8 @@ func (o *OIDCConnectorV3) SetRevision(rev string) {
 
 // WithoutSecrets returns an instance of resource without secrets.
 func (o *OIDCConnectorV3) WithoutSecrets() Resource {
-	if o.GetClientSecret() == "" && o.GetGoogleServiceAccount() == "" {
+	if o.GetClientSecret() == "" && o.GetGoogleServiceAccount() == "" &&
+		(o.Spec.MFASettings == nil || o.Spec.MFASettings.ClientSecret == "") {
 		return o
 	}
 	o2 := *o
@@ -232,7 +233,11 @@ func (o *OIDCConnectorV3) WithoutSecrets() Resource {
 	o2.SetClientSecret("")
 	o2.SetGoogleServiceAccount("")
 	if o2.Spec.MFASettings != nil {
-		o2.Spec.MFASettings.ClientSecret = ""
+		// Copy the MFA settings rather than clearing the secret through the
+		// shared pointer, which would also wipe it from the original connector.
+		mfa := *o2.Spec.MFASettings
+		mfa.ClientSecret = ""
+		o2.Spec.MFASettings = &mfa
 	}
 
 	return &o2
@@ -429,8 +434,11 @@ func (o *OIDCConnectorV3) CheckAndSetDefaults() error {
 		return trace.BadParameter("OIDC connector is missing required client_id")
 	}
 
-	if o.Spec.ClientSecret == "" {
-		return trace.BadParameter("OIDC connector is missing required client_secret")
+	// A client secret is required unless PKCE is enabled, in which case the
+	// connector may be registered as a public client (RFC 7636, RFC 8252)
+	// that authenticates the token exchange with the code_verifier alone.
+	if o.Spec.ClientSecret == "" && !o.IsPKCEEnabled() {
+		return trace.BadParameter("OIDC connector is missing required client_secret (set pkce_mode to %q to use a public client without a secret)", constants.OIDCPKCEModeEnabled)
 	}
 	if strings.HasPrefix(o.Spec.ClientSecret, "file://") {
 		return trace.BadParameter("the client_secret must be a literal value, file:// URLs are not supported")
