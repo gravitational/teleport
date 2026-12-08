@@ -615,5 +615,6 @@ func (s *WindowsService) toWindowsDesktop(dynamicDesktop types.DynamicWindowsDes
 			Width:  width,
 			Height: height,
 		},
+		SID: dynamicDesktop.GetSID(),
 	})
 }

@@ -548,6 +548,8 @@ type DynamicWindowsDesktop interface {
 	GetAddr() string
 	// GetDomain returns the ActiveDirectory domain of this host.
 	GetDomain() string
+	// GetSID returns the Security Identifier (SID) of this host.
+	GetSID() string
 	// NonAD checks whether this is a standalone host that
 	// is not joined to an Active Directory domain.
 	NonAD() bool

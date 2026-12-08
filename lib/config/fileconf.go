@@ -3100,6 +3100,9 @@ type WindowsHost struct {
 	Labels map[string]string `yaml:"labels"`
 	// AD tells if host is part of Active Directory domain
 	AD bool `yaml:"ad"`
+	// SID is the Windows user's Security Identifier.
+	// Required for non-AD desktops when NLA is enabled.
+	SID string `yaml:"sid,omitempty"`
 }
 
 // LocateServer contains parameters for locating LDAP servers
