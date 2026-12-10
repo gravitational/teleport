@@ -408,6 +408,19 @@ func (p *Proxy) handleConn(ctx context.Context, clientConn net.Conn, defaultOver
 				getRequestedALPNFromHello(hello),
 				string(connSource),
 			).Inc()
+			// reportingConn (conn, set after a successful hello) incremented
+			// the active-connections gauge on creation and decrements it on
+			// Close. Callers close the raw clientConn on error, bypassing
+			// reportingConn.Close, so close conn here on error paths to avoid
+			// leaking the gauge (and the underlying connection). On success
+			// do not close: handlers may own the connection asynchronously.
+			// reportingConn.Close is Once-guarded, so this is safe even if a
+			// handler already closed the wrapped connection.
+			if conn != nil {
+				if cerr := conn.Close(); cerr != nil && !utils.IsOKNetworkError(cerr) {
+					p.log.WarnContext(ctx, "Failed to close client connection", "error", cerr)
+				}
+			}
 		}
 	}()
 

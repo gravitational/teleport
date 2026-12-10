@@ -505,6 +505,14 @@ func TestProxyMakeConnectionHandler(t *testing.T) {
 	<-handlerCtx.Done()
 	require.ErrorIs(t, handlerCtx.Err(), context.Canceled)
 
+	// Close the client side so the HTTP server observes EOF and closes
+	// the injected conn, decrementing the active-connections gauge.
+	// (HandleConnection returning only means the conn was enqueued to the
+	// HTTP server listener; it does not imply the server has closed it.
+	// Previously checkGaugeValue(0, ...) was masked by InEpsilon(0)
+	// failing unconditionally, so this never actually asserted.)
+	require.NoError(t, clientTLSConn.Close())
+
 	// Check reporting.
 	checkGaugeValue(t, 1, proxyConnectionsTotal.WithLabelValues(string(common.ProtocolHTTP), t.Name()))
 	checkGaugeValue(t, 0, proxyActiveConnections.WithLabelValues(string(common.ProtocolHTTP), t.Name()))
@@ -559,6 +567,10 @@ func TestProxyMakeConnectionHandler(t *testing.T) {
 		// Check reporting.
 		checkGaugeValue(t, 1, proxyConnectionsTotal.WithLabelValues("unknown", t.Name()))
 		checkGaugeValue(t, 1, proxyConnectionErrorsTotal.WithLabelValues("unknown", t.Name()))
+		// reportingConn incremented the active-connections gauge when the
+		// hello was parsed; on this error return it must be decremented,
+		// otherwise the gauge leaks +1 for every rejected connection.
+		checkGaugeValue(t, 0, proxyActiveConnections.WithLabelValues("unknown", t.Name()))
 	})
 }
 
@@ -570,7 +582,20 @@ func checkGaugeValue(t *testing.T, expected float64, gauge prometheus.Gauge) {
 	assert.NoError(t, err)
 
 	if err != nil {
-		assert.InEpsilon(t, expected, protoMetric.GetGauge().GetValue(), float64(0))
+		assert.NoError(t, err)
+	} else {
+		// InEpsilon errs on expected==0 ("value other than zero"), which
+		// would mask a leaked gauge; use exact equality instead. Poll
+		// briefly: on the success path the HTTP server closes the injected
+		// conn asynchronously after HandleConnection returns, so the gauge
+		// may still read 1 momentarily.
+		assert.Eventually(t, func() bool {
+			var m dto.Metric
+			if err := gauge.Write(&m); err != nil {
+				return false
+			}
+			return m.GetGauge().GetValue() == expected
+		}, 2*time.Second, 10*time.Millisecond)
 	}
 }
 
