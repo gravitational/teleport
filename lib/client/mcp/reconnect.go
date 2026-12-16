@@ -105,6 +105,20 @@ func ProxyStdioConn(ctx context.Context, cfg ProxyStdioConnConfig) error {
 	}
 	defer serverConn.Close()
 
+	writeRequest := func(ctx context.Context, request *mcputils.JSONRPCRequest) error {
+		if writeError := serverConn.WriteMessage(ctx, request); writeError != nil {
+			if serverConn.shouldExitOnWriteError() {
+				return trace.Wrap(writeError)
+			}
+			cfg.Logger.WarnContext(ctx, "failed to write request to server", "error", writeError)
+			userMessage := cfg.MakeReconnectUserMessage(writeError)
+			errResp := mcp.NewJSONRPCError(request.ID, mcp.INTERNAL_ERROR, userMessage, writeError)
+			return trace.Wrap(cfg.clientResponseWriter.WriteMessage(ctx, errResp))
+		}
+		return nil
+	}
+
+	var inflightRequests sync.WaitGroup
 	clientRequestReader, err := mcputils.NewMessageReader(mcputils.MessageReaderConfig{
 		Transport:    mcputils.NewStdioReader(cfg.ClientStdio),
 		Logger:       cfg.Logger.With("client", "stdin"),
@@ -133,15 +147,16 @@ func ProxyStdioConn(ctx context.Context, cfg ProxyStdioConnConfig) error {
 			return nil
 		},
 		OnRequest: func(ctx context.Context, request *mcputils.JSONRPCRequest) error {
-			if writeError := serverConn.WriteMessage(ctx, request); writeError != nil {
-				if serverConn.shouldExitOnWriteError() {
-					return trace.Wrap(writeError)
-				}
-				cfg.Logger.WarnContext(ctx, "failed to write request to server", "error", writeError)
-				userMessage := cfg.MakeReconnectUserMessage(writeError)
-				errResp := mcp.NewJSONRPCError(request.ID, mcp.INTERNAL_ERROR, userMessage, writeError)
-				return trace.Wrap(cfg.clientResponseWriter.WriteMessage(ctx, errResp))
+			// Initialize must complete first as it creates the HTTP session.
+			if request.Method == mcputils.MethodInitialize || !serverConn.isHTTPTransport() {
+				return trace.Wrap(writeRequest(ctx, request))
 			}
+			inflightRequests.Go(func() {
+				if err := writeRequest(ctx, request); err != nil {
+					cfg.Logger.DebugContext(ctx, "failed to handle request, closing", "error", err)
+					cancel()
+				}
+			})
 			return nil
 		},
 	})
@@ -149,8 +164,9 @@ func ProxyStdioConn(ctx context.Context, cfg ProxyStdioConnConfig) error {
 		return trace.Wrap(err)
 	}
 	clientRequestReader.Run(ctx)
+	cancel()
+	inflightRequests.Wait()
 	return nil
-
 }
 
 type serverConnWithAutoReconnect struct {
@@ -161,6 +177,7 @@ type serverConnWithAutoReconnect struct {
 	mu                  sync.Mutex
 	serverMessageWriter mcputils.MessageWriter
 	serverMessageReader *mcputils.MessageReader
+	transportType       string
 	firstConnectionDone bool
 	initRequest         *mcputils.JSONRPCRequest
 	initResponse        *mcp.InitializeResult
@@ -194,24 +211,28 @@ func (r *serverConnWithAutoReconnect) Close() error {
 }
 
 func (r *serverConnWithAutoReconnect) WriteMessage(ctx context.Context, msg mcp.JSONRPCMessage) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	writer, err := r.getServerRequestWriterLocked(ctx)
+	writer, err := r.getServerRequestWriter(ctx)
 	if err != nil {
 		return trace.Wrap(err)
 	}
 	return trace.Wrap(writer.WriteMessage(ctx, msg))
 }
 
-func (r *serverConnWithAutoReconnect) makeServerTransport(ctx context.Context) (mcputils.TransportReader, mcputils.MessageWriter, error) {
+func (r *serverConnWithAutoReconnect) isHTTPTransport() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.transportType == types.MCPTransportHTTP
+}
+
+func (r *serverConnWithAutoReconnect) makeServerTransportLocked(ctx context.Context) (mcputils.TransportReader, mcputils.MessageWriter, error) {
 	r.Logger.InfoContext(ctx, "Making new transport to server")
 	app, err := r.GetApp(ctx)
 	if err != nil {
 		return nil, nil, trace.Wrap(err)
 	}
 
-	switch types.GetMCPServerTransportType(app.GetURI()) {
+	r.transportType = types.GetMCPServerTransportType(app.GetURI())
+	switch r.transportType {
 	case types.MCPTransportHTTP:
 		transport, err := defaults.Transport()
 		if err != nil {
@@ -265,6 +286,12 @@ func (r *serverConnWithAutoReconnect) shouldExitOnWriteError() bool {
 	return !r.canRetryLocked()
 }
 
+func (r *serverConnWithAutoReconnect) getServerRequestWriter(ctx context.Context) (mcputils.MessageWriter, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.getServerRequestWriterLocked(ctx)
+}
+
 func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.Context) (mcputils.MessageWriter, error) {
 	if r.serverMessageWriter != nil {
 		return r.serverMessageWriter, nil
@@ -276,7 +303,7 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 		return nil, trace.Errorf("mcp session finished")
 	}
 
-	serverTransportReader, serverWriter, err := r.makeServerTransport(ctx)
+	serverTransportReader, serverWriter, err := r.makeServerTransportLocked(ctx)
 	if err != nil {
 		return nil, trace.Wrap(err)
 	}
@@ -290,7 +317,7 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 	} else {
 		r.serverMessageWriter = mcputils.NewMultiMessageWriter(
 			mcputils.MessageWriterFunc(func(ctx context.Context, msg mcp.JSONRPCMessage) error {
-				r.cacheMessageLocked(ctx, msg)
+				r.cacheMessage(ctx, msg)
 				return nil
 			}),
 			serverWriter,
@@ -321,7 +348,7 @@ func (r *serverConnWithAutoReconnect) getServerRequestWriterLocked(ctx context.C
 			return trace.Wrap(r.clientResponseWriter.WriteMessage(ctx, notification))
 		},
 		OnResponse: func(ctx context.Context, response *mcputils.JSONRPCResponse) error {
-			r.cacheMessageLocked(ctx, response)
+			r.cacheMessage(ctx, response)
 			return trace.Wrap(r.clientResponseWriter.WriteMessage(ctx, response))
 		},
 	})
@@ -391,6 +418,12 @@ func (r *serverConnWithAutoReconnect) checkReplyResponseLocked(msg mcp.JSONRPCMe
 		})
 	}
 	return nil
+}
+
+func (r *serverConnWithAutoReconnect) cacheMessage(ctx context.Context, msg mcp.JSONRPCMessage) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cacheMessageLocked(ctx, msg)
 }
 
 // cacheMessageLocked caches client init request and notification.
