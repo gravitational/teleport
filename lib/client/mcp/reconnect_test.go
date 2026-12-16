@@ -26,7 +26,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
+	"github.com/mark3labs/mcp-go/mcp"
 	mcpserver "github.com/mark3labs/mcp-go/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -156,6 +158,78 @@ func TestProxyStdioConn_http(t *testing.T) {
 		// Make sure the transport has sent out "session end" message before
 		// ProxyStdioConn returns.
 		assert.True(t, receivedSessionEnd.Load())
+	})
+}
+
+func TestProxyStdioConn_httpConcurrentRequests(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		app := newAppFromURI(t, "some-mcp", "mcp+http://127.0.0.1:8888/mcp")
+
+		// Remote MCP server.
+		releaseSlowTool := make(chan struct{})
+		testServer := mcptest.NewServer()
+		testServer.AddTool(mcp.Tool{
+			Name: "slow",
+		}, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			select {
+			case <-releaseSlowTool:
+				return mcp.NewToolResultText("slow done"), nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		})
+		listener := listenerutils.NewInMemoryListener()
+		httpServer := http.Server{
+			Handler: mcpserver.NewStreamableHTTPServer(testServer),
+		}
+		t.Cleanup(func() { httpServer.Close() })
+		go httpServer.Serve(listener)
+
+		// Start proxy.
+		clientStdioSource, clientStdioDest := mustMakeConnPair(t)
+		proxyError := make(chan error, 1)
+		go func() {
+			proxyError <- ProxyStdioConn(ctx, ProxyStdioConnConfig{
+				ClientStdio: clientStdioDest,
+				GetApp: func(ctx context.Context) (types.Application, error) {
+					return app, nil
+				},
+				DialServer: func(ctx context.Context) (net.Conn, error) {
+					return listener.DialContext(ctx, "tcp", "")
+				},
+				AutoReconnect: true,
+			})
+		}()
+
+		// Local stdio client.
+		stdioClient := mcptest.NewStdioClientFromConn(t, clientStdioSource)
+		mcptest.MustInitializeClient(t, stdioClient)
+
+		slowToolResult := make(chan *mcp.CallToolResult, 1)
+		go func() {
+			callToolRequest := mcp.CallToolRequest{}
+			callToolRequest.Params.Name = "slow"
+			result, err := stdioClient.CallTool(ctx, callToolRequest)
+			assert.NoError(t, err)
+			slowToolResult <- result
+		}()
+		synctest.Wait()
+
+		fastCallCtx, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		_, err := mcptest.CallServerTool(fastCallCtx, stdioClient)
+		require.NoError(t, err)
+
+		close(releaseSlowTool)
+		require.Equal(t, []mcp.Content{
+			mcp.NewTextContent("slow done"),
+		}, (<-slowToolResult).Content)
+
+		// Shut down.
+		stdioClient.Close()
+		synctest.Wait()
+		require.NoError(t, <-proxyError)
 	})
 }
 
