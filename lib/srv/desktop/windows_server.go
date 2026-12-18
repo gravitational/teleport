@@ -865,27 +865,36 @@ func (s *WindowsService) connectRDP(ctx context.Context, log *slog.Logger, tdpCo
 			computerName = "missing.computer.name"
 		}
 	}
-	log = log.With("computer_name", computerName)
 
 	nla := s.enableNLA && !desktop.NonAD()
-
-	var kdcAddr string
-	if nla {
-		var err error
-		kdcAddr, err = s.getKDCAddress(ctx)
-		if err != nil {
-			return trace.Wrap(err, "getting KDC address")
-		}
-	}
-
-	log = log.With("kdc_addr", kdcAddr, "nla", nla)
-	log.InfoContext(context.Background(), "initiating RDP client", "client_protocol", clientProtocol)
 
 	// read the client hello and wrap the connection with a translation layer (if needed)
 	translatedConn, hello, err := rdpclient.PrepareConnecton(clientProtocol, tdpConn, log)
 	if err != nil {
 		return trace.Wrap(err)
 	}
+
+	var kdcAddr string
+	if nla {
+		authorize(hello.Username)
+		kdcAddr, err = s.getKDCAddress(ctx, hello.Username)
+		if err != nil {
+			return trace.Wrap(err, "getting KDC address")
+		}
+
+		// Kerberos builds the service principal name from computerName (TERMSRV/<computerName>).
+		// A bare host name carries no domain, so when the user belongs to a different domain,
+		// the user's KDC cannot map it to the target domain and cannot issue a referral.
+		// Use the fully qualified name instead.
+		if fqdn, ok := desktop.GetLabel(types.DiscoveryLabelWindowsDNSHostName); ok && fqdn != "" {
+			computerName = fqdn
+		} else if !strings.Contains(computerName, ".") && s.cfg.Domain != "" {
+			computerName = computerName + "." + s.cfg.Domain
+		}
+	}
+
+	log = log.With("computer_name", computerName, "kdc_addr", kdcAddr, "nla", nla)
+	log.InfoContext(context.Background(), "initiating RDP client", "client_protocol", clientProtocol)
 
 	// Adapt send /receive handlers to run as Interceptors.
 	asInterceptor := func(handler func(tdp.Message) error) tdp.Interceptor {
@@ -963,11 +972,6 @@ func (s *WindowsService) connectRDP(ctx context.Context, log *slog.Logger, tdpCo
 		if len(userParts) == 1 {
 			// windowsUser is missing a domain suffix. Add our default domain target.
 			windowsUser = windowsUser + "@" + s.cfg.Domain
-		} else if !strings.EqualFold(userParts[1], s.cfg.Domain) {
-			// windowsUser has a domain, but it doesn't match our configured default.
-			s.cfg.Logger.WarnContext(ctx, "NLA cannot be enabled for users from different domain, disabling")
-			rdpc.DisableNLA()
-			audit.enableNLA = false
 		}
 	}
 
@@ -1611,12 +1615,28 @@ func verifyOpInitKindsForCAEvents(e types.Event) (confirmedCAOverrides bool, _ e
 	return hasKindCAOverride, nil
 }
 
+func userRealm(username string) string {
+	if i := strings.LastIndex(username, "@"); i >= 0 {
+		return username[i+1:]
+	}
+	return ""
+}
+
 // getKDCAddress gets the KDC address that should be used for NLA in
 // this priority order:
 // 1. Explicitly specified kdc_address
 // 2. If enabled, using locate_server DNS lookups
 // 3. If all else fails, ldap's addr
-func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
+func (s *WindowsService) getKDCAddress(ctx context.Context, username string) (string, error) {
+	realm := s.cfg.Domain
+	crossRealm := false
+
+	if r := userRealm(username); r != "" && !strings.EqualFold(r, s.cfg.Domain) {
+		realm = r
+		crossRealm = true
+		s.cfg.Logger.DebugContext(ctx, "User domain differs from the target domain, locating KDC by user realm", "user_domain", realm, "target_domain", s.cfg.Domain)
+	}
+
 	if s.cfg.KDCAddr != "" {
 		if s.cfg.LocateServer.Enabled {
 			s.cfg.Logger.WarnContext(ctx, "Both locate_server and kdc_address are set, kdc_address takes priority", "kdc_address", s.cfg.KDCAddr)
@@ -1627,6 +1647,10 @@ func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
 	}
 
 	if !s.cfg.LocateServer.Enabled && s.cfg.LDAPConfig.Addr != "" {
+		if crossRealm {
+			return "", trace.BadParameter("user domain %q differs from the target domain %q, so the correct KDC cannot be located from the LDAP address; enable locate_server or set kdc_address to a KDC of the user's domain", realm, s.cfg.Domain)
+		}
+
 		kdcAddr, err := utils.Host(s.cfg.LDAPConfig.Addr)
 		if err != nil {
 			return "", trace.Wrap(err, "KDC address is unspecified, locate server is disabled, and LDAP address is invalid")
@@ -1638,7 +1662,7 @@ func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
 	s.cfg.Logger.DebugContext(
 		ctx,
 		"Looking for KDC server",
-		"domain", s.cfg.Domain,
+		"domain", realm,
 		"site", s.cfg.LocateServer.Site,
 	)
 
@@ -1650,7 +1674,7 @@ func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
 
 	servers, err := dns.LocateServerBySRV(
 		ctx,
-		s.cfg.Domain,
+		realm,
 		s.cfg.LocateServer.Site,
 		resolver,
 		"kerberos",
@@ -1661,7 +1685,7 @@ func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
 	}
 
 	if len(servers) == 0 {
-		return "", trace.NotFound("no KDC servers found for domain %q", s.cfg.Domain)
+		return "", trace.NotFound("no KDC servers found for domain %q", realm)
 	}
 
 	var lastErr error
@@ -1680,7 +1704,7 @@ func (s *WindowsService) getKDCAddress(ctx context.Context) (string, error) {
 		s.cfg.Logger.InfoContext(ctx, "Error connecting to KDC server, trying next available server", "server", server, "error", err)
 	}
 
-	return "", trace.NotFound("no KDC servers responded successfully for domain %q: %v", s.cfg.Domain, lastErr)
+	return "", trace.NotFound("no KDC servers responded successfully for domain %q: %v", realm, lastErr)
 }
 
 func (s *WindowsService) loadTLSConfigForLDAP() (*tls.Config, error) {
