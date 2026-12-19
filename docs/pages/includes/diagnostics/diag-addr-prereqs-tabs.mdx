@@ -21,11 +21,12 @@ them via:
         diag_addr: 127.0.0.1:3000
     ```
 
-    To enable debug logs:
+    To enable debug logs, nest the `log` block under `teleport`:
 
     ```yaml
-    log:
-        severity: DEBUG
+    teleport:
+        log:
+            severity: DEBUG
     ```
     Restart the service for the change to take effect:
 
