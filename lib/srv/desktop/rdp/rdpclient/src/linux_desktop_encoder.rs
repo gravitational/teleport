@@ -217,7 +217,7 @@ mod tests {
             encoded[0],
             vec![
                 0u8, 59, 4, 54, 0, 1, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 11, 1, 0, 1, 0, 32, 0, 0,
-                0, 40, 181, 47, 253, 0, 88, 185, 0, 0, 113, 111, 105, 102, 0, 0, 0, 1, 0, 0, 0, 1,
+                0, 40, 181, 47, 253, 32, 23, 185, 0, 0, 113, 111, 105, 102, 0, 0, 0, 1, 0, 0, 0, 1,
                 3, 0, 85, 0, 0, 0, 0, 0, 0, 0, 1
             ]
         );
@@ -244,7 +244,6 @@ mod tests {
             share_id: 0,
             enable_server_pointer: false,
             pointer_software_rendering: false,
-            bulk_decompressor: None,
         }
         .build();
         let mut image = DecodedImage::new(
@@ -254,7 +253,9 @@ mod tests {
         );
         let mut buf = WriteBuf::new();
         for frame in encoded {
-            processor.process(&mut image, &frame, &mut buf).unwrap();
+            processor
+                .process(&mut image, &frame, &mut buf, &mut None)
+                .unwrap();
         }
         let res = vec
             .iter()
