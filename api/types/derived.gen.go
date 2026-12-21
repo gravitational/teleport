@@ -620,7 +620,8 @@ func deriveTeleportEqual_19(this, that *DynamicWindowsDesktopSpecV1) bool {
 			this.Addr == that.Addr &&
 			this.Domain == that.Domain &&
 			this.NonAD == that.NonAD &&
-			deriveTeleportEqual_60(this.ScreenSize, that.ScreenSize)
+			deriveTeleportEqual_60(this.ScreenSize, that.ScreenSize) &&
+			this.SID == that.SID
 }
 
 // deriveTeleportEqual_20 returns whether this and that are equal.
@@ -631,7 +632,8 @@ func deriveTeleportEqual_20(this, that *WindowsDesktopSpecV3) bool {
 			this.Domain == that.Domain &&
 			this.HostID == that.HostID &&
 			this.NonAD == that.NonAD &&
-			deriveTeleportEqual_60(this.ScreenSize, that.ScreenSize)
+			deriveTeleportEqual_60(this.ScreenSize, that.ScreenSize) &&
+			this.SID == that.SID
 }
 
 // deriveTeleportEqual_21 returns whether this and that are equal.

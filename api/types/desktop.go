@@ -164,6 +164,8 @@ type DynamicWindowsDesktop interface {
 	GetAddr() string
 	// GetDomain returns the ActiveDirectory domain of this host.
 	GetDomain() string
+	// GetSID returns the Security Identifier of this host.
+	GetSID() string
 	// NonAD checks whether this is a standalone host that
 	// is not joined to an Active Directory domain.
 	NonAD() bool
@@ -239,6 +241,11 @@ func (d *DynamicWindowsDesktopV1) GetAddr() string {
 // GetDomain returns the Active Directory domain of this host.
 func (d *DynamicWindowsDesktopV1) GetDomain() string {
 	return d.Spec.Domain
+}
+
+// GetSID returns the Security Identifier of this host.
+func (d *DynamicWindowsDesktopV1) GetSID() string {
+	return d.Spec.SID
 }
 
 // MatchSearch goes through select field values and tries to
@@ -336,6 +343,8 @@ type WindowsDesktop interface {
 	GetDomain() string
 	// GetHostID returns the ID of the Windows Desktop Service reporting the desktop.
 	GetHostID() string
+    // GetSID returns the Security Identifier of this host.
+	GetSID() string
 	// NonAD checks whether this is a standalone host that
 	// is not joined to an Active Directory domain.
 	NonAD() bool
@@ -418,6 +427,11 @@ func (d *WindowsDesktopV3) GetHostID() string {
 // GetDomain returns the Active Directory domain of this host.
 func (d *WindowsDesktopV3) GetDomain() string {
 	return d.Spec.Domain
+}
+
+// GetSID returns the Security Identifier of this host.
+func (d *WindowsDesktopV3) GetSID() string {
+	return d.Spec.SID
 }
 
 // MatchSearch goes through select field values and tries to
