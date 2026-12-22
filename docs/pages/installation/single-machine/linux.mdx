@@ -374,7 +374,7 @@ package repositories.
      Note: Teleport currently provides RPM packages for SLES 15.
      On newer SLES releases (for example, SLES 16), use the sles/15 repository path.
      ```code
-     $ export TELEPORT_VERSION=v18
+     $ export TELEPORT_VERSION=v(=teleport.major_version=)
      $ export TELEPORT_CHANNEL="stable/${TELEPORT_VERSION}"
      $ export TELEPORT_PKG=teleport   # or teleport-ent
 
@@ -471,7 +471,7 @@ restricted environments.
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}-v${TELEPORT_VERSION?}-linux-${SYSTEM_ARCH?}-bin.tar.gz.sha256
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}-v${TELEPORT_VERSION?}-linux-${SYSTEM_ARCH?}-bin.tar.gz
      $ sha256sum --check < ${TELEPORT_PKG?}-v${TELEPORT_VERSION?}-linux-${SYSTEM_ARCH?}-bin.tar.gz.sha256
-     # teleport-ent-v18.7.1-linux-amd64-bin.tar.gz: OK
+     # teleport-ent-v(=teleport.version=)-linux-amd64-bin.tar.gz: OK
      $ tar -xvf ${TELEPORT_PKG?}-v${TELEPORT_VERSION?}-linux-${SYSTEM_ARCH?}-bin.tar.gz
      $ cd ${TELEPORT_PKG?}
      $ sudo ./teleport-update enable --proxy example.teleport.sh # or sudo ./install for static installation
@@ -483,7 +483,7 @@ restricted environments.
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}_${TELEPORT_VERSION?}_${SYSTEM_ARCH?}.deb.sha256
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}_${TELEPORT_VERSION?}_${SYSTEM_ARCH?}.deb
      $ sha256sum --check ${TELEPORT_PKG?}_${TELEPORT_VERSION?}_${SYSTEM_ARCH?}.deb.sha256
-     # teleport-ent_18.7.1_amd64.deb: OK
+     # teleport-ent_(=teleport.version=)_amd64.deb: OK
      $ sudo dpkg -i ${TELEPORT_PKG?}_${TELEPORT_VERSION?}_${SYSTEM_ARCH?}.deb
      # Managed updates are recommended for agents
      $ sudo teleport-update enable --proxy example.teleport.sh
@@ -496,7 +496,7 @@ restricted environments.
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}-${TELEPORT_VERSION?}-1.${SYSTEM_ARCH?}.rpm.sha256
      $ curl -O https://cdn.teleport.dev/${TELEPORT_PKG?}-${TELEPORT_VERSION?}-1.${SYSTEM_ARCH?}.rpm
      $ sha256sum --check ${TELEPORT_PKG?}-${TELEPORT_VERSION?}-1.${SYSTEM_ARCH?}.rpm.sha256
-     # teleport-ent-18.7.1-1.x86_64.rpm: OK
+     # teleport-ent-(=teleport.version=)-1.x86_64.rpm: OK
      $ sudo rpm -i ${TELEPORT_PKG?}-${TELEPORT_VERSION?}-1.${SYSTEM_ARCH?}.rpm
      $ sudo teleport-update enable --proxy example.teleport.sh
      ```
