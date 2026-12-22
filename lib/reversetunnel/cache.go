@@ -51,6 +51,10 @@ func newHostCertificateCache(authClient authclient.ClientI, authPrefGetter crypt
 	cache, err := utils.NewFnCache(utils.FnCacheConfig{
 		TTL:   defaults.HostCertCacheTime,
 		Clock: clock,
+		// Only cache successfully generated certificates. A failure to sign,
+		// e.g. a transient HSM error on the Auth Service, must not prevent
+		// connections to the host for the whole TTL.
+		ReloadOnErr: true,
 	})
 	if err != nil {
 		return nil, trace.Wrap(err)
@@ -65,6 +69,7 @@ func newHostCertificateCache(authClient authclient.ClientI, authPrefGetter crypt
 
 // getHostCertificate will fetch a certificate from the cache. If the certificate
 // is not in the cache, it will be generated, put in the cache, and returned.
+// Errors are not cached: the next call after a failure tries again.
 // Multiple callers can arrive and generate a host certificate at the same time.
 // This is a tradeoff to prevent long delays here due to the expensive
 // certificate generation call.
