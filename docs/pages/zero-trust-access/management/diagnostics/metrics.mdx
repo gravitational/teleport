@@ -51,14 +51,15 @@ On each backend operation, the Auth Service increments a metric. Backend
 operation metrics have the following format:
 
 ```text
-teleport_backend_<METRIC_NAME>[_failed]_total
+backend_<METRIC_NAME>[_failed]_total
 ```
 
 If an operation results in an error, the Auth Service adds the `_failed` segment
 to the metric name. For example, successfully creating a record increments the
-`teleport_backend_write_requests_total` metric. If the create operation fails,
-the Auth Service increments `teleport_backend_write_requests_failed_total`
-instead.
+`backend_write_requests_total` metric. If the create operation fails,
+the Auth Service increments `backend_write_requests_failed_total`
+instead. The atomic write metrics are the exception and start with `teleport_`,
+for example `teleport_backend_atomic_write_requests_total`.
 
 The following backend operation metrics are available:
 
@@ -78,14 +79,14 @@ The following backend operation metrics are available:
 |Update the keepalive status of an item|`write_requests`|
 
 During failed backend writes, a Teleport process also increments the
-`backend_write_requests_failed_precondition_total` metric if the cause of the
-failure is expected. For example, the metric increments during a create
+`teleport_backend_write_requests_failed_precondition_total` metric if the cause
+of the failure is expected. For example, the metric increments during a create
 operation if a record already exists, during an update or delete operation if
 the record is not found, and during an atomic write if the resource was modified
 concurrently. All of these conditions can hold in a well-functioning Teleport
 cluster. 
 
-`backend_write_requests_failed_precondition_total`  increments whenever
+`teleport_backend_write_requests_failed_precondition_total` increments whenever
 `backend_write_requests_failed_total` increments, and you can use it to
 distinguish potentially expected write failures from unexpected, problematic
 ones.
@@ -97,7 +98,7 @@ write requests that failed for unexpected reasons and subtracts it from 1 to get
 a percentage of successful writes:
 
 ```
-1- (sum(rate(backend_write_requests_failed_total -sum(rate(teleport_backend_write_requests_failed_precondition_total)) / sum(rate(backend_write_requests_total))
+1 - (sum(rate(backend_write_requests_failed_total[5m])) - sum(rate(teleport_backend_write_requests_failed_precondition_total[5m]))) / sum(rate(backend_write_requests_total[5m]))
 ```
 
 If your backend begins to appear unavailable, you can investigate your backend
@@ -109,10 +110,10 @@ To help you track backend operation performance, the Auth Service also exposes
 Prometheus [histogram metrics](https://prometheus.io/docs/practices/histograms/)
 for read and write operations:
 
-- `teleport_backend_read_seconds_bucket`
-- `teleport_backend_write_seconds_bucket`
-- `teleport_backend_batch_write_seconds_bucket`
-- `teleport_backend_batch_read_seconds_bucket`
+- `backend_read_seconds_bucket`
+- `backend_write_seconds_bucket`
+- `backend_batch_write_seconds_bucket`
+- `backend_batch_read_seconds_bucket`
 - `teleport_backend_atomic_write_seconds_bucket`
 
 The backend throughput metrics discussed in the previous section map on to
@@ -187,7 +188,7 @@ Use the following Grafana query to track the maximum number of reverse tunnels
 by type over a given interval:
 
 ```text
-max(teleport_reverse_tunnels_connected) by (type))
+max(teleport_reverse_tunnels_connected) by (type)
 ```
 
 ## Teleport instance versions
