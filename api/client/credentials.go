@@ -327,7 +327,7 @@ func (c *identityCredsString) load() error {
 
 // LoadProfile is used to load Credentials from a tsh profile on disk.
 //
-// dir is the profile directory. It will defaults to "~/.tsh".
+// dir is the profile directory. It defaults to "$TELEPORT_HOME", or "~/.tsh" if unset.
 //
 // name is the profile name. It will default to the currently active tsh profile.
 //

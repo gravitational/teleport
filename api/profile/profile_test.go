@@ -120,9 +120,18 @@ func TestProfilePath(t *testing.T) {
 	}
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
+	t.Setenv("TELEPORT_HOME", "")
 
 	require.Equal(t, "/foo/bar", profile.FullProfilePath("/foo/bar"))
 	require.Equal(t, filepath.Join(dir, ".tsh"), profile.FullProfilePath(""))
+}
+
+func TestProfilePathTeleportHome(t *testing.T) {
+	customHome := t.TempDir()
+	t.Setenv("TELEPORT_HOME", customHome)
+
+	require.Equal(t, "/foo/bar", profile.FullProfilePath("/foo/bar"))
+	require.Equal(t, customHome, profile.FullProfilePath(""))
 }
 
 func TestRequireKubeLocalProxy(t *testing.T) {
