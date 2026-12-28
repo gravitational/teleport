@@ -330,8 +330,8 @@ func GetCurrentProfileName(dir string) (name string, err error) {
 }
 
 // FullProfilePath returns the full path to the user profile directory.
-// If the parameter is empty, it returns expanded "~/.tsh", otherwise
-// returns its unmodified parameter
+// If the parameter is empty, it returns $TELEPORT_HOME when set or
+// expanded "~/.tsh" otherwise; otherwise it returns its unmodified parameter.
 func FullProfilePath(dir string) string {
 	if dir != "" {
 		return dir
@@ -341,6 +341,9 @@ func FullProfilePath(dir string) string {
 
 // defaultProfilePath retrieves the default path of the TSH profile.
 func defaultProfilePath() string {
+	if home := os.Getenv("TELEPORT_HOME"); home != "" {
+		return home
+	}
 	home, ok := UserHomeDir()
 	if !ok {
 		home = os.TempDir()
